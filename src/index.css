@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #F5F0E8;
+  --color-cream-dark: #EDE7DA;
+  --color-whatsapp: #25D366;
+  --color-whatsapp-dark: #128C7E;
+  --color-terracotta: #C85A3E;
+  --color-terracotta-dark: #A3452B;
+  --color-charcoal: #1A1A2E;
+  --color-ink: #2D2D3A;
+  --color-muted: #8C8C9A;
+  --color-paper: #FFFAF3;
+  --color-dark-bg: #0F0F1A;
+  --color-dark-surface: #1A1A2E;
+  --color-dark-card: #252540;
+  --color-dark-border: #2E2E45;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--color-cream);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.3s ease;
+}
+
+/* Dark mode via class on <html> */
+html.dark body,
+html.dark {
+  background: var(--color-dark-bg) !important;
+}
+
+html.dark .bg-cream {
+  background: var(--color-dark-bg) !important;
+}
+html.dark .bg-paper {
+  background: var(--color-dark-surface) !important;
+}
+html.dark .bg-white {
+  background: var(--color-dark-card) !important;
+}
+html.dark .text-ink {
+  color: #E8E8F0 !important;
+}
+html.dark .text-muted {
+  color: #9CA3AF !important;
+}
+html.dark .border-gray-200,
+html.dark .border-gray-100 {
+  border-color: var(--color-dark-border) !important;
+}
+html.dark .shadow-sm {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3) !important;
+}
+html.dark .bg-cream-dark {
+  background: #1E1E35 !important;
+}
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background: var(--color-dark-card) !important;
+  color: #E8E8F0 !important;
+  border-color: var(--color-dark-border) !important;
+}
