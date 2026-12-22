@@ -1,0 +1,17 @@
+<!-- @dsCard group="Components" viewport="700x250" name="Status" subtitle="StatusChip, Pill, Verdict, AlertBar" -->
+<!DOCTYPE html><html class="theme-dark"><head><meta charset="utf-8"><link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<style>body{margin:0;padding:18px;background:var(--bg)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.col{display:flex;flex-direction:column;gap:10px}.lbl{font:600 9px/1 var(--font-mono);color:var(--text-dim);letter-spacing:.08em;text-transform:uppercase;width:70px;flex:none}</style></head><body><div id="root"></div>
+<script type="text/babel">
+
+const {StatusChip,Pill,Verdict,AlertBar}=window.RuleframeDesignSystem_c98a07;
+ReactDOM.createRoot(document.getElementById('root')).render(<div className="col">
+<div className="row"><span className="lbl">Chip</span><StatusChip state="armed">Size guard: ARMED · cap 4 · flat</StatusChip><StatusChip state="alarm">Alarm only</StatusChip><StatusChip state="blind">Per-trade stop: BLIND</StatusChip><StatusChip state="off">Protection: off</StatusChip></div>
+<div className="row"><span className="lbl">Pill</span><Pill tone="go">GO</Pill><Pill tone="nogo">NO-GO</Pill><Pill tone="pending">PENDING</Pill><Pill tone="nogo" size="md">NO-GO</Pill><Pill size="md">15M</Pill><Pill tone="pending" size="lg">EVAL</Pill></div>
+<div className="row"><span className="lbl">Verdict</span><div style={{flex:1}} className="col"><Verdict tone="caution">2 of 2 days broke rules. The P&L is not the story; the process is.</Verdict><Verdict tone="focus" icon="🔁">Loop focus: ONE direction today. Pick the bias, trade it, and if you are wrong — you are done, not flipped.</Verdict></div></div>
+<AlertBar pulse={false}>⚠ TRADINGVIEW DISCONNECTED — CHART DATA IS STALE — DO NOT OPEN NEW TRADES</AlertBar>
+</div>);
+</script></body></html>

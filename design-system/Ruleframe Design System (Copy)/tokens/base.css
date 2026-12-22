@@ -1,0 +1,22 @@
+/* Minimal base — mirrors G5 body rules and scrollbars. */
+body{font-family:var(--font-ui);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{color:var(--text);text-decoration:underline}
+.num,.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+::-webkit-scrollbar{width:var(--scroll-w);height:var(--scroll-w);background:transparent}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--text-dim) 45%,transparent);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+@keyframes rf-pulse{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes rf-fly-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.rf-read{animation:rf-read-pulse 1.8s ease-in-out infinite}
+@keyframes rf-read-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.82)}}
+/* Maru interactive motion */
+.maru-live{animation:maru-breathe 3.4s ease-in-out infinite;transform-origin:center bottom}
+@keyframes maru-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.maru-pop{animation:maru-pop .5s var(--ease-out)}
+@keyframes maru-pop{0%{transform:scaleY(.6)}60%{transform:scaleY(1.06)}100%{transform:scaleY(1)}}
+.rf-typing span{display:inline-block;width:5px;height:5px;margin:0 1px;border-radius:50%;background:currentColor;animation:rf-typing 1s infinite}
+.rf-typing span:nth-child(2){animation-delay:.15s}.rf-typing span:nth-child(3){animation-delay:.3s}
+@keyframes rf-typing{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}

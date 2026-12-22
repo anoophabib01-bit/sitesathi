@@ -1,0 +1,35 @@
+:root{
+  /* spacing — the app's recurring paddings (not snapped; copied from source) */
+  --sp-1:2px;--sp-2:4px;--sp-3:6px;--sp-4:8px;--sp-5:10px;--sp-6:12px;--sp-7:14px;--sp-8:16px;
+  --pad-card:12px 13px;      /* rail card */
+  --pad-block:14px 16px;     /* chat bubble, panel section */
+  --pad-row:10px 11px;       /* rail row */
+  --pad-btn:7px 12px;        /* header cbtn */
+  --pad-seg:6px 12px;        /* segmented option */
+  --pad-chip:3px 9px;        /* guard chip */
+
+  /* radii */
+  --radius-xs:4px;--radius-sm:6px;--radius-seg:8px;--radius-nav:9px;--radius-md:10px;
+  --radius-row:11px;--radius-bubble:12px;--radius-lg:14px;--radius-pill:20px;
+  --radius-card:14px;--radius-tab:7px;--radius-btn:8px;--radius-chip:11px;--radius-choice:4px;--radius-choice-md:6px;--radius-tile:6px;
+
+  /* elevation — G5 is FLAT. Depth comes from fill tiers, not shadow.
+     --shadow-3 is the one sanctioned exception: floating flyouts. */
+  --shadow-1:0 1px 2px rgba(0,0,0,0.04);
+  --shadow-2:0 2px 10px rgba(0,0,0,0.06);
+  --shadow-3:0 12px 36px rgba(0,0,0,0.14);
+  --shadow-rf-panel:0 30px 70px -48px rgba(22,22,26,.42);
+
+  /* motion — source uses .12s ease on borders/colour; protocol caps at 200ms */
+  --ease-out:cubic-bezier(0.16,1,0.3,1); /* @kind other */
+  --ease-std:ease; /* @kind other */
+  --dur-fast:120ms; /* @kind other */
+  --dur-base:150ms; /* @kind other */
+  --dur-slow:200ms; /* @kind other */
+  --pulse-alarm:1.1s; /* @kind other */
+  --pulse-guard:1.6s; /* @kind other */
+
+  /* layout */
+  --titlebar-h:36px;--left-w:300px;--fly-w:340px;--resizer-w:6px;--scroll-w:8px;
+  --rf-gutter:36px;--rf-measure:1180px;
+}

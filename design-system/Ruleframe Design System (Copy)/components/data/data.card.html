@@ -1,0 +1,27 @@
+<!-- @dsCard group="Components" viewport="700x400" name="Data" subtitle="Card, StatRow, RailRow, KpiTile, DayTile, ProgressBar" -->
+<!DOCTYPE html><html class="theme-dark"><head><meta charset="utf-8"><link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<style>body{margin:0;padding:18px;background:var(--bg)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.col{display:flex;flex-direction:column;gap:10px}.lbl{font:600 9px/1 var(--font-mono);color:var(--text-dim);letter-spacing:.08em;text-transform:uppercase;width:70px;flex:none}</style></head><body><div id="root"></div>
+<script type="text/babel">
+
+const {Card,StatRow,RailRow,KpiTile,DayTile,ProgressBar,Pill}=window.RuleframeDesignSystem_c98a07;
+ReactDOM.createRoot(document.getElementById('root')).render(<div style={{display:'grid',gridTemplateColumns:'280px 1fr',gap:12}}>
+<div className="col">
+<RailRow label="Demo-acct — $84K eval account" value="$20,422.50" sub="Floor $20,422.00 · target $20,423.75 · stop −$326"/>
+<RailRow label={<>Today <Pill tone="nogo">NO-GO</Pill></>} value="+$326" valueTone="green" sub="NO-GO ✗" state="alert"/>
+<RailRow label="No-trade windows" value="clear" sub="Nothing left today · 8 more red later this week"/>
+<Card title="Funded account" style={{padding:'12px 13px'}}><StatRow label="Balance" value="$50,000"/><StatRow label="Hard floor" value="$48,000"/><StatRow label="Day STOP" value="−$200 HARD" tone="red" pill/><StatRow label="Day target" value="$150–$300" tone="green" pill/><ProgressBar value={22} style={{marginTop:10}}/></Card>
+</div>
+<div className="col">
+<div style={{display:'grid',gridTemplateColumns:'repeat(6,1fr)',gap:6}}><KpiTile label="Net" value="$326" tone="green"/><KpiTile label="Trading days" value="2"/><KpiTile label="Trades" value="11"/><KpiTile label="Biggest size" value="5" tone="red"/><KpiTile label="Clean days" value="0/2" tone="red"/><KpiTile label="Held fire" value="0"/></div>
+<Card title="The week, day by day" radius={12}><div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:4}}>
+<DayTile dow="Mon" date="28/09" pnl="$84" meta="8t · max 5" breaches="7 breaches" check="GO" result="green"/>
+<DayTile dow="Tue" date="29/09" pnl="$326" meta="3t · max 2" breaches="2 breaches" check="GO" result="green"/>
+<DayTile dow="Wed" date="30/09" pnl="−$84" meta="2t · max 2" check="NO-GO" result="red"/>
+<DayTile dow="Thu" date="01/10" pnl="HELD" meta="0t" result="held"/>
+<DayTile dow="Fri" date="02/10" result="future"/><DayTile dow="Sat" date="03/10" result="future"/><DayTile dow="Sun" date="04/10" result="future"/></div></Card>
+</div></div>);
+</script></body></html>

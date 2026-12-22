@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { useDarkMode } from './hooks/useDarkMode'
 import { useTranslation } from './hooks/useTranslations'
+import { loadSites, saveSite, touchSite, timeAgo } from './lib/siteRegistry'
+import { getSessionUser, restoreSession } from './lib/supabase'
+import AuthScreen from './components/AuthScreen'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import VoiceInput from './components/VoiceInput'
 import EmergencyButton from './components/EmergencyButton'
@@ -425,18 +428,29 @@ function Dashboard({ onNavigate, userRole }) {
 // ═══════════════════════════════════════════════════════════
 //  SITES MANAGEMENT
 // ═══════════════════════════════════════════════════════════
-function SitesScreen({ onBack }) {
-  const [sites, setSites] = useState([
-    { id: 1, name: 'Lakeview Heights', address: 'Bannerghatta Road', city: 'Bangalore', state: 'Karnataka', progress_percent: 60 },
-    { id: 2, name: 'Green Park Residency', address: 'Whitefield', city: 'Bangalore', state: 'Karnataka', progress_percent: 35 },
-  ])
+function SitesScreen({ onBack, onSwitchSite, activeOrgId }) {
+  const [localSites, setLocalSites] = useState([])
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ name: '', address: '', city: '', state: '' })
 
+  // Read from the shared registry so this list matches onboarding's
+  const savedSites = loadSites()
+
   const handleCreate = async () => {
     if (!form.name) return
-    const site = await createSite(form.name, form.address, form.city, form.state)
-    setSites(s => [...s, { ...site, progress_percent: 0 }])
+    // Persist to the local registry (source of truth for the onboarding list)
+    const id = saveSite({
+      name: form.name,
+      mode: 'new',
+      details: { address: [form.address, form.city, form.state].filter(Boolean).join(', ') },
+    })
+    // Also attempt Supabase creation (silently falls back to demo if offline)
+    try {
+      await createSite(form.name, form.address, form.city, form.state)
+    } catch {
+      // Supabase not wired yet — local registry is the source of truth
+    }
+    setLocalSites(loadSites())
     setForm({ name: '', address: '', city: '', state: '' })
     setShowForm(false)
   }
@@ -451,18 +465,35 @@ function SitesScreen({ onBack }) {
       </div>
 
       <div className="px-5 pt-5 space-y-3">
-        {sites.map(site => (
+        {savedSites.length === 0 && (
+          <div className="bg-white rounded-2xl p-6 text-center shadow-sm">
+            <div className="text-3xl mb-2">🏗️</div>
+            <p className="text-sm font-medium text-ink">No sites yet</p>
+            <p className="text-xs text-muted mt-1">Add your first site to start tracking</p>
+          </div>
+        )}
+        {savedSites.map(site => (
           <div key={site.id} className="bg-white rounded-2xl p-4 shadow-sm">
             <div className="flex items-start justify-between mb-2">
-              <div>
+              <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-ink">{site.name}</p>
-                <p className="text-xs text-muted">{site.address}, {site.city}, {site.state}</p>
+                <p className="text-xs text-muted">
+                  {site.details?.address ? `📍 ${site.details.address} · ` : ''}
+                  {site.floors?.length ? `${site.floors.length} floors · ` : ''}
+                  Last active {timeAgo(site.lastActive)}
+                </p>
               </div>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">{site.progress_percent}%</span>
+              {activeOrgId === site.id && (
+                <span className="text-xs px-2 py-0.5 rounded-full bg-terracotta/10 text-terracotta font-medium shrink-0">Active</span>
+              )}
             </div>
-            <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-              <div className="h-full bg-terracotta rounded-full transition-all" style={{ width: `${site.progress_percent}%` }} />
-            </div>
+            {activeOrgId !== site.id && onSwitchSite && (
+              <button onClick={() => onSwitchSite(site.id)}
+                className="w-full mt-2 py-2 rounded-xl text-xs font-medium text-white active:scale-[0.98] transition-transform"
+                style={{ backgroundColor: TERRACOTTA }}>
+                Open this site →
+              </button>
+            )}
           </div>
         ))}
 
@@ -2068,9 +2099,9 @@ function QuickAddScreen({ onNavigate, onBack }) {
 // ═══════════════════════════════════════════════════════════
 //  PROFILE SCREEN
 // ═══════════════════════════════════════════════════════════
-function ProfileScreen({ onBack }) {
+function ProfileScreen({ onBack, authUser, onSignOut, onManageAuth }) {
   const menuItems = [
-    { icon: '👤', label: 'Account Settings', desc: 'Name, phone, email' },
+    { icon: '👤', label: 'Account', desc: authUser ? `${authUser.email || authUser.phone} · signed in` : 'Not signed in — use demo mode' },
     { icon: '🏗️', label: 'My Sites', desc: '3 active sites' },
     { icon: '👥', label: 'Team', desc: 'Manage members & roles' },
     { icon: '🔔', label: 'Notifications', desc: 'Alerts & reminders' },
@@ -2091,15 +2122,28 @@ function ProfileScreen({ onBack }) {
       </div>
       <div className="px-5 pt-5 space-y-2">
         {menuItems.map((item, i) => (
-          <button key={i} className="w-full bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3 active:scale-[0.98] transition-transform">
+          <button key={i}
+            onClick={i === 0 && onManageAuth ? onManageAuth : undefined}
+            className="w-full bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3 active:scale-[0.98] transition-transform text-left">
             <span className="text-lg">{item.icon}</span>
-            <div className="flex-1 text-left">
+            <div className="flex-1">
               <p className="text-sm font-medium text-ink">{item.label}</p>
               {item.desc && <p className="text-[11px] text-muted">{item.desc}</p>}
             </div>
-            <span className="text-muted text-sm">›</span>
+            {i === 0 && <span className="text-muted text-sm">›</span>}
           </button>
         ))}
+
+        {authUser && onSignOut && (
+          <button onClick={onSignOut}
+            className="w-full bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3 active:scale-[0.98] transition-transform text-left mt-4">
+            <span className="text-lg">🚪</span>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-red-600">Sign out</p>
+              <p className="text-[11px] text-muted">Switch account or return to demo</p>
+            </div>
+          </button>
+        )}
       </div>
     </div>
   )
@@ -2120,30 +2164,85 @@ function App() {
   const [screen, setScreen] = useState('landing')
   const [orgId, setOrgId] = useState(null)
   const [userRole, setUserRole] = useState('owner')
+  const [savedSites, setSavedSites] = useState(() => loadSites())
+  const [authUser, setAuthUser] = useState(null)
+  const [authReady, setAuthReady] = useState(false)
   const { isDark, toggle } = useDarkMode()
   const { lang, changeLanguage } = useTranslation()
+
+  // On first mount, try to restore a Supabase auth session (email or phone).
+  // The app stays usable (demo mode) even when there's no live session.
+  useEffect(() => {
+    restoreSession().then((res) => {
+      setAuthUser(res && !res.restored ? res : null)
+      setAuthReady(true)
+    })
+  }, [])
+
+  // Reload the saved-sites list whenever we land on the onboarding screen,
+  // so freshly created/imported sites appear immediately
+  useEffect(() => {
+    if (screen === 'onboarding') setSavedSites(loadSites())
+  }, [screen])
 
   // Landing page
   if (screen === 'landing') {
     return <LandingPage onStart={() => setScreen('onboarding')} />
   }
 
+  // Auth screen (email + phone/WhatsApp OTP)
+  if (screen === 'auth') {
+    return <AuthScreen
+      onBack={() => setScreen('onboarding')}
+      onSignedIn={() => {
+        // Re-read the freshly-restored session
+        restoreSession().then(res => setAuthUser(res && !res.restored ? res : null))
+        setScreen('dashboard')
+      }}
+    />
+  }
+
   // Onboarding
   if (screen === 'onboarding') {
-    return <SiteOnboarding onStart={(result) => {
-      if (result.mode === 'existing') {
-        setScreen('site_import')
-      } else {
-        setOrgId(result.siteName)
-        setScreen('dashboard')
-      }
-    }} />
+    // "Explore the demo" : view a pre-loaded demo dashboard without touching
+    // the user's saved sites — marketing-friendly, non-destructive
+    const handleDemo = () => {
+      setOrgId('demo')
+      setScreen('dashboard')
+    }
+    return <SiteOnboarding
+      onBack={() => setScreen('landing')}
+      onDemo={handleDemo}
+      existingSites={savedSites}
+      onStart={(result) => {
+        if (!result) return
+        if (result.mode === 'resume') {
+          // Open a previously saved site directly
+          touchSite(result.siteId)
+          setOrgId(result.siteId)
+          setScreen('dashboard')
+        } else if (result.mode === 'existing') {
+          setScreen('site_import')
+        } else {
+          // New site — persist it so it shows up on next launch
+          const id = saveSite({ name: result.siteName, floors: result.floors, mode: 'new' })
+          setOrgId(id)
+          setScreen('dashboard')
+        }
+      }} />
   }
 
   // Site data import
   if (screen === 'site_import') {
     return <SiteDataImport onComplete={(result) => {
-      // Import data, then go to dashboard
+      // Import complete — persist the imported site profile
+      const profile = result?.profile
+      if (profile) {
+        const name = profile.siteName?.trim()
+          || `Imported site · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+        const floors = profile.floors instanceof Set ? [...profile.floors] : undefined
+        saveSite({ name, floors, mode: 'import', details: { address: profile.address } })
+      }
       setScreen('dashboard')
     }} onBack={() => setScreen('onboarding')} />
   }
@@ -2165,7 +2264,17 @@ function App() {
       {/* Dashboard: SiteCommandCenter for owner, RoleDashboard for other roles */}
       {screen === 'dashboard' && userRole === 'owner' && <SiteCommandCenter onNavigate={navigate} />}
       {screen === 'dashboard' && userRole !== 'owner' && <RoleDashboard role={userRole} userName={''} siteName={'Site'} onNavigate={navigate} />}
-      {allowedScreens.includes('sites') && screen === 'sites' && <SitesScreen onBack={backTo} />}
+      {allowedScreens.includes('sites') && screen === 'sites' && (
+        <SitesScreen
+          onBack={backTo}
+          onSwitchSite={(siteId) => {
+            touchSite(siteId)
+            setOrgId(siteId)
+            setScreen('dashboard')
+          }}
+          activeOrgId={orgId}
+        />
+      )}
       {allowedScreens.includes('attendance') && screen === 'attendance' && <AttendanceScreen onBack={backTo} />}
       {allowedScreens.includes('materials') && screen === 'materials' && <MaterialsScreen onBack={backTo} />}
       {allowedScreens.includes('delivery') && screen === 'delivery' && <DeliveryScreen onBack={backTo} />}
@@ -2203,7 +2312,19 @@ function App() {
       {screen === 'material_catalog' && <MaterialCatalog onBack={backTo} />}
       {screen === 'photo_gallery' && <PhotoGallery onBack={backTo} />}
       {screen === 'quickAdd' && <QuickAddScreen onNavigate={navigate} onBack={backTo} />}
-      {screen === 'profile' && <ProfileScreen onBack={backTo} />}
+      {screen === 'profile' && (
+        <ProfileScreen
+          onBack={backTo}
+          authUser={authUser}
+          onManageAuth={() => setScreen('auth')}
+          onSignOut={async () => {
+            const { signOut: doSignOut } = await import('./lib/supabase')
+            await doSignOut()
+            setAuthUser(null)
+            setScreen('onboarding')
+          }}
+        />
+      )}
       {screen === 'architect_import' && <ArchitectImporter onBack={backTo} />}
       {screen === 'material_calc' && <MaterialCalculator onBack={backTo} />}
       {screen === 'weekly_report' && <WeeklyReporter onBack={backTo} />}

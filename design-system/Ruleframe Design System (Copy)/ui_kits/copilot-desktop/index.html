@@ -1,0 +1,39 @@
+<!-- @dsCard group="Co-Pilot desktop" viewport="1500x900" name="Co-Pilot — main dashboard" subtitle="Left rail · chat · right panel tabs (Indigo theme)" -->
+<!DOCTYPE html><html class="theme-dark"><head><meta charset="utf-8"><title>Trading Co-Pilot — UI kit</title>
+<link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<style>html,body{height:100%;margin:0;overflow:hidden}body{background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 60%,var(--bg)),var(--bg) 62%) fixed}#root{height:100%}</style></head>
+<body><div id="root"></div>
+<script type="text/babel" src="Titlebar.jsx"></script>
+<script type="text/babel" src="LeftRail.jsx"></script>
+<script type="text/babel" src="ChatPanel.jsx"></script>
+<script type="text/babel" src="RightPanel.jsx"></script>
+<script type="text/babel" src="HudBar.jsx"></script>
+<script type="text/babel" src="AccountGate.jsx"></script>
+<script type="text/babel">
+const SYS=['Co-Pilot ready. Use the mode toggle above to switch between EVAL and FUNDED rules. Enable the 1H Engulf Monitor on the left to get notified when an engulfing candle fires on your indicator.','TradingView reconnected — waiting on a fresh 4H/1H read before the verdict can clear.','Corrected balance from the ledger: $20423.00 → $20419.00 (0 days logged). The ledger is the source of truth.','📋 Pre-trade checklist first. Analysis, Journal, Insights, Ladder, Roadmap and Cost unlock when it is done — chat stays open, so ask me to help you work through it.','Now trading "Account 1" — $84K EVAL.','Ledger restored from disk — balance $20419.75 · floor $20421.50 (7 days, source of truth: data/ folder).'];
+const REPLY={'pre-session':'Checklist is open on the right. Body check and session first — the verdict stays NO-GO until all five are confirmed.','analyze':'No action. 4H is conflicted and 1H has no engulf since 14:00 IST. Nothing to do before NY at 19:00 IST.','4H bias':'Conflicted — wait. 4H closed inside yesterday\'s range, so there is no side to pick yet.'};
+function App(){
+  const [stage,setStage]=React.useState('EVAL');const [size,setSize]=React.useState('50K');const [who,setWho]=React.useState('YOU');
+  const [killed,setKilled]=React.useState(false);const [gate,setGate]=React.useState(false);const [tab,setTab]=React.useState('Checklist');
+  const [msgs,setMsgs]=React.useState(SYS.map(t=>({role:'system',text:t})));
+  const [clock,setClock]=React.useState('20:43:44');const [price,setPrice]=React.useState(20423.5);
+  React.useEffect(()=>{const i=setInterval(()=>{const d=new Date();setClock(d.toTimeString().slice(0,8));setPrice(p=>Math.round((p+(Math.random()-.5)*1.5)*4)/4);},1000);return()=>clearInterval(i);},[]);
+  const send=t=>{setMsgs(m=>[...m,{role:'user',text:t}]);setTimeout(()=>setMsgs(m=>[...m,{role:'assistant',text:REPLY[t]||'Logged. Day is NO-GO until the checklist is done, so I will not size this up — it stays at 2.'}]),600);};
+  const action=a=>{if(a==='pre-session')setTab('Checklist');send(a);};
+  return <div style={{height:'100%',display:'flex',flexDirection:'column',position:'relative'}}>
+    <Titlebar onAccount={()=>setGate(true)} stage={stage} setStage={setStage} size={size} setSize={setSize} who={who} setWho={setWho} killed={killed} setKilled={setKilled} clock={clock}/>
+    <div style={{flex:1,display:'flex',minHeight:0}}>
+      <LeftRail onAction={action}/>
+      <ChatPanel messages={msgs} onSend={send} price={price.toFixed(2)}/>
+      <RightPanel tab={tab} setTab={setTab}/>
+    </div>
+    <HudBar/>
+    {gate&&<AccountGate onClose={()=>setGate(false)}/>}
+  </div>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script></body></html>

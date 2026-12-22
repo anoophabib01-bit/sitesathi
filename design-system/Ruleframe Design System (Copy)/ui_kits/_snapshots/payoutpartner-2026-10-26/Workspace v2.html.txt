@@ -1,0 +1,87 @@
+<!-- @dsCard group="PayoutPartner mockups" viewport="1440x900" name="Workspace v2 — every function, folded" subtitle="Overview + Today · Checklist · Review · Rules · Accounts; guided tour; 5 skins incl. Cockpit" -->
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>PayoutPartner — workspace v2 (mockup)</title>
+<link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<script src="data.js"></script><script src="v2-data.js"></script>
+<style>html,body{height:100%;margin:0;overflow:hidden}body{font-family:var(--font-ui);background:var(--bg);color:var(--text)}#root{height:100%}@keyframes pp-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}[role=button]:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}</style></head>
+<body><div id="root"></div>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="Maru.jsx"></script>
+<script type="text/babel" src="Shell.jsx"></script>
+<script type="text/babel" src="AccountPicker.jsx"></script>
+<script type="text/babel" src="TabJournal.jsx"></script>
+<script type="text/babel" src="TabMoney.jsx"></script>
+<script type="text/babel" src="Clean.jsx"></script>
+<script type="text/babel" src="v2-shell.jsx"></script>
+<script type="text/babel" src="v2-left.jsx"></script>
+<script type="text/babel" src="v2-tabs.jsx"></script>
+<script type="text/babel" src="v2-journal.jsx"></script>
+<script type="text/babel" src="v2-tour.jsx"></script>
+<script type="text/babel">
+const SKIN_CLASS={original:{light:'',dark:'theme-dark'},cream:{light:'skin-cream',dark:'skin-cream-dark'},white:{light:'skin-white',dark:'skin-white-dark'},maru:{light:'skin-maru',dark:'skin-maru-dark'},cockpit:{light:'skin-cockpit-light',dark:'skin-cockpit'}};
+const q=new URLSearchParams(location.search);
+const TWEAK_DEFAULTS=/*EDITMODE-BEGIN*/{
+  "skin": "cream",
+  "mode": "light",
+  "state": "corrected",
+  "inTrade": false
+}/*EDITMODE-END*/;
+const TABS2=[{value:'overview',label:'Overview',hint:'Every tab on one screen'},{value:'today',label:'Today',hint:'Brief · setup · ticket · playbooks · monitors · trades'},{value:'checklist',label:'Checklist',hint:'All 12 pre-trade sections'},{value:'journal',label:'Journal',hint:'Every trade · stats in every view · single-trade detail · Lifetime switch'},{value:'review',label:'Review',hint:'Month · week · forensics · journal'},{value:'rules',label:'Rules',hint:'Rules · alignment · ladder · roadmap'},{value:'accounts',label:'Accounts',hint:'Recovery · family · costs · lifetime'}];
+function App(){
+  const [t,setTweak]=useTweaks(TWEAK_DEFAULTS);
+  const skin=q.get('skin')||t.skin,mode=q.get('mode')||t.mode,state=q.get('state')||t.state;
+  const [tab,setTab]=React.useState(q.get('tab')||'overview');
+  const [picker,setPicker]=React.useState(!q.has('embed')&&!q.has('tour'));
+  const [tour,setTour]=React.useState(q.has('tour')?0:null);
+  const [acct,setAcct]=React.useState(PP.accounts[0]);const [stage,setStage]=React.useState('EVAL');
+  const [who,setWho]=React.useState('YOU');const [inst,setInstRaw]=React.useState(PP.activeInstrument||'MNQ');const [fb,setFb]=React.useState(false);const setInst=s=>{setInstRaw(s);PP.activeInstrument=s;const i=PP.instruments.find(x=>x.sym===s)||{};notify('📈 Now reading '+s+(i.name?' · '+i.name:'')+' — figures update to this instrument.');};const [feed,setFeed]=React.useState('ok');
+  const [guards,setGuards]=React.useState(PP.guards);const setGuard=(id,st)=>setGuards(g=>g.map(x=>x.id===id?{...x,state:st}:x));
+  const [modes,setModes]=React.useState({debate:true,scalper:false,voice:false});
+  const [full,setFull]=React.useState(false);const [settings,setSettings]=React.useState(false);const [recap,setRecap]=React.useState(false);
+  const [inTradeShown,setInTradeShown]=React.useState(true);
+  const [toasts,setToasts]=React.useState([]);const notify=(text,tone)=>{const id=Math.random();setToasts(x=>[...x.slice(-2),{id,text,tone}]);setTimeout(()=>setToasts(x=>x.filter(y=>y.id!==id)),4200);};
+  const [clock,setClock]=React.useState('19:42:10');const [price,setPrice]=React.useState(PP.instrument.price);
+  const [today,setToday]=React.useState({pnl:180,peak:210,trough:-20,n:2});
+  const [msgs,setMsgs]=React.useState([{type:'fix',text:'Balance corrected from the ledger: $50,460 → $50,420.'},{type:'coach',text:'Recovery is at 73%. Four Body sessions in a row; six more before the next account makes sense.'},{type:'coach',text:'2 trades, plan followed. Stop for the day?',replies:['Yes, end session','One more setup']}]);
+  React.useEffect(()=>{document.documentElement.className=SKIN_CLASS[skin][mode];},[skin,mode]);
+  React.useEffect(()=>{if(q.has('embed'))return;const i=setInterval(()=>{setClock(new Date().toTimeString().slice(0,8));setPrice(p=>Math.round((p+(Math.random()-.5)*1.5)*4)/4);setToday(d=>{const p=Math.round(d.pnl+(Math.random()-.48)*10);return {...d,pnl:p,peak:Math.max(d.peak,p),trough:Math.min(d.trough,p)};});},1800);return()=>clearInterval(i);},[]);
+  React.useEffect(()=>{if(q.has('embed')||q.has('tour'))return;const t=setTimeout(()=>notify('▲ Bullish engulfing — 1H. Check 15M / 5M for entry.'),5000);return()=>clearTimeout(t);},[]);
+  React.useEffect(()=>{if(state==='breached')setMsgs(m=>[...m,{type:'warn',text:'Floor touched at 19:42 IST. This account is now an Elder. Write its lesson; 3 sessions on sim before the earned gate opens.'}]);if(state==='near')setMsgs(m=>[...m,{type:'warn',text:'Cushion is $310. One full stop ends the account. Smallest size or stop.'}]);},[state]);
+  const send=x=>{if(x==='Refresh'){notify('Price + 4H/1H read refreshed.');return;}setMsgs(m=>[...m,{role:'user',text:x}]);setTimeout(()=>{if(x.startsWith('Yes'))setRecap(true);setMsgs(m=>[...m,x.startsWith('Yes')?{type:'coach',text:'Session ended. Today was a Body. One fix for tomorrow: take the first target at 1R.'}:x.startsWith('One')?{type:'warn',text:'That would be trade 3 of a max 3 on a day already at plan. I would not.'}:{type:'coach',text:'Noted. Nothing in that changes today’s plan.'}]);},400);};
+  const Body={overview:OverviewTab,today:Today2,checklist:Checklist2,journal:Journal2,review:Review2,rules:Rules2,accounts:Accounts2}[tab];
+  return <div style={{height:'100%',display:'flex',flexDirection:'column',position:'relative'}}>
+    <V2Alarms feed={feed} guards={guards} onRepair={()=>{guards.forEach(g=>setGuard(g.id,'armed'));notify('Broker panel repaired. Guards can see the account.');}}/>
+    {!full&&<V2TopBar acct={acct} stage={stage} onAccount={()=>setPicker(true)} tab={tab} setTab={setTab} tabs={TABS2} price={price} clock={clock} who={who} setWho={setWho} guards={guards} setGuard={setGuard} feed={feed} setFeed={setFeed} onSettings={()=>setSettings(true)} notify={notify} onTour={()=>setTour(0)} onFull={()=>setFull(true)} full={full} inst={inst} setInst={setInst} onFeedback={()=>setFb(true)}/>}
+    {state==='breached'&&<div role="alert" style={{background:'var(--red)',color:'#fff',fontWeight:600,fontSize:12.5,textAlign:'center',padding:'6px'}}>Account breached · read-only · moved to Elders and logged to Costs</div>}
+    {t.inTrade&&inTradeShown&&!full&&<V2InTrade t={PP.inTrade} onClose={()=>setInTradeShown(false)}/>}
+    <div style={{flex:1,display:'flex',minHeight:0}}>
+      {!full&&<V2Left acct={acct} stage={stage} state={state} today={today} who={who} setWho={setWho} onEndSession={()=>send('Yes, end session')} onEndDay={()=>notify('Day saved: snapshot for 24/10/2026 written to '+acct.name+'.')} onMarkExit={()=>notify('Last exit 20419.00 drawn on the chart.')} onAccountAction={a=>{if(confirm(a+' — on '+acct.name+'? This archives the account data.'))notify(a+' recorded for '+acct.name+'.');}} onNewsChart={()=>notify('Today’s red-folder times drawn on the chart.')}/>}
+      <main style={{flex:1,minWidth:0,overflow:'auto',position:'relative',pointerEvents:state==='breached'?'none':'auto'}}>
+        {full&&<button onClick={()=>setFull(false)} style={{...v2.chip,position:'sticky',top:12,float:'right',marginRight:16,zIndex:5}}>⛶ Exit full screen</button>}
+        <div style={{maxWidth:tab==='overview'?1080:tab==='journal'?1240:800,margin:'0 auto',padding:'4px 32px 40px'}}>{state==='loading'?<div style={{paddingTop:24}}><Loading/></div>:<Body state={state} notify={notify} today={today} go={setTab} acct={acct}/>}</div></main>
+    </div>
+    {!full&&<V2Jessi msgs={msgs} onSend={send} modes={modes} setModes={setModes} onLogTrade={()=>notify('Trade logged to the ledger.')}/>}
+    {fb&&<V2Feedback onClose={()=>setFb(false)} notify={notify}/>}
+    <V2Toasts items={toasts} onClose={id=>setToasts(x=>x.filter(y=>y.id!==id))}/>
+    {picker&&<AccountPicker onPick={a=>{setAcct(a.name?a:{...a,name:'Slot '+a.slot});setStage(a.stage==='FUNDED'?'FUNDED':'EVAL');setPicker(false);}} onClose={()=>setPicker(false)}/>}
+    {settings&&<V2Settings onClose={()=>setSettings(false)} skin={skin} setSkin={v=>setTweak('skin',v)} mode={mode} setMode={v=>setTweak('mode',v)}/>}
+    {recap&&<V2Recap onClose={()=>setRecap(false)} today={today}/>}
+    {tour!=null&&<Tour step={tour} setStep={setTour} setTab={setTab} onClose={()=>setTour(null)}/>}
+    <TweaksPanel>
+      <TweakSection label="Skin"/>
+      <TweakSelect label="Design" value={skin} options={SKINS} onChange={v=>setTweak('skin',v)}/>
+      <TweakRadio label="Mode" value={mode} options={['light','dark']} onChange={v=>setTweak('mode',v)}/>
+      <TweakSection label="States"/>
+      <TweakSelect label="Account" value={state} options={[{value:'normal',label:'Normal'},{value:'empty',label:'Empty'},{value:'loading',label:'Loading'},{value:'near',label:'Close to floor'},{value:'breached',label:'Breached'},{value:'corrected',label:'Data corrected'}]} onChange={v=>setTweak('state',v)}/>
+      <TweakToggle label="In a trade" value={t.inTrade} onChange={v=>{setTweak('inTrade',v);setInTradeShown(true);}}/>
+      <TweakButton label="Start guided tour" onClick={()=>setTour(0)}/>
+      <TweakButton label="Simulate feed disconnect" secondary onClick={()=>setFeed(feed==='dead'?'ok':'dead')}/>
+      <TweakButton label="Simulate blind guard" secondary onClick={()=>setGuard('stop','blind')}/>
+    </TweaksPanel>
+  </div>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script></body></html>

@@ -29,8 +29,85 @@ export async function getCurrentUser() {
   return user
 }
 
+export async function getCurrentOrg() {
+  const user = await getCurrentUser()
+  if (!user) return null
+  const { data } = await supabase
+    .from('team_members')
+    .select('org_id, role')
+    .eq('user_id', user.id)
+    .single()
+  return data
+}
+
+export async function getSessionUser() {
+  const { data: { session }, error } = await supabase.auth.getSession()
+  if (error || !session) return null
+  return session.user
+}
+
 export async function signOut() {
   await supabase.auth.signOut()
+  localStorage.removeItem('sitesathi_auth')
+}
+
+// ── Local auth session (survives WebView restarts) ──────────
+const AUTH_KEY = 'sitesathi_auth'
+
+export function saveLocalAuth(payload) {
+  localStorage.setItem(AUTH_KEY, JSON.stringify(payload))
+}
+
+export function loadLocalAuth() {
+  try {
+    const raw = localStorage.getItem(AUTH_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+export function clearLocalAuth() {
+  localStorage.removeItem(AUTH_KEY)
+}
+
+export async function signInEmail(email, password) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw error
+  saveLocalAuth({ email, uid: data.user.id, provider: 'password' })
+  return data.user
+}
+
+export async function signUpEmail(email, password, name) {
+  const { data, error } = await supabase.auth.signUp({ email, password, data: { full_name: name } })
+  if (error) throw error
+  saveLocalAuth({ email, uid: data.user.id, provider: 'password', needsConfirm: !data.session })
+  return data
+}
+
+export async function signInPhone(phone) {
+  const { data, error } = await supabase.auth.signInWithOtp({ phone })
+  if (error) throw error
+  saveLocalAuth({ phone, provider: 'sms', pending: true })
+  return data
+}
+
+export async function verifyPhoneOtp(phone, token) {
+  const { data, error } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' })
+  if (error) throw error
+  saveLocalAuth({ phone, uid: data.user.id, provider: 'sms' })
+  return data.user
+}
+
+export async function restoreSession() {
+  const local = loadLocalAuth()
+  if (!local) return null
+  // Supabase persists its own session in localStorage — just check it
+  const user = await getSessionUser()
+  if (user) return user
+  // No live session (SMS pending or app closed mid-flow) — keep local record,
+  // caller can re-trigger OTP
+  return { ...local, restored: true }
 }
 
 // ── Org helpers ────────────────────────────────────────────
@@ -68,17 +145,6 @@ export async function createOrg(name, phone, category = 'construction') {
     joined_at: new Date().toISOString(),
   })
 
-  return data
-}
-
-export async function getCurrentOrg() {
-  const user = await getCurrentUser()
-  if (!user) return null
-  const { data } = await supabase
-    .from('team_members')
-    .select('org_id, role')
-    .eq('user_id', user.id)
-    .single()
   return data
 }
 

@@ -1,0 +1,91 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Gap report — Clean workspace vs original Co-Pilot</title><link rel="stylesheet" href="styles.css">
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:14px;line-height:1.55}main{max-width:980px;margin:0 auto;padding:40px 28px 80px}h1{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}h2{font-size:18px;margin:40px 0 4px}p.lead{color:var(--text-mid);margin:0 0 8px;max-width:72ch}.k{color:var(--text-dim);font-size:12.5px}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}th{text-align:left;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--border2)}td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}td:first-child{font-weight:600;width:24%}.st{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:5px;border:1px solid;white-space:nowrap}.miss{color:var(--red);border-color:var(--red)}.part{color:var(--amber);border-color:var(--amber)}.ok{color:var(--green);border-color:var(--green)}.flag{margin-top:14px;padding:12px 14px;border-left:3px solid var(--amber);background:var(--amber-dim);font-size:13px}.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}.sum div{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px}.sum b{display:block;font-family:var(--font-mono);font-size:22px}code{font-family:var(--font-mono);font-size:12px}a{color:var(--accent)}</style></head>
+<body class="theme-dark"><main>
+<h1>Gap report: Clean workspace vs the original Co-Pilot</h1>
+<p class="lead">Every control in <code>app/renderer/index.html</code> was checked against <a href="ui_kits/payoutpartner/Workspace%20Clean.html">Workspace Clean</a>. Each row says what the clean mockup is missing and where it should go back without bringing the clutter back. The panel sizes and positions stay the same.</p>
+<div class="sum"><div><b>57</b><span class="k">functions checked</span></div><div><b style="color:var(--green)">7</b><span class="k">present</span></div><div><b style="color:var(--amber)">13</b><span class="k">partly present</span></div><div><b style="color:var(--red)">37</b><span class="k">missing</span></div></div>
+<div class="flag"><b>Conflict to decide: chart marking.</b> The PayoutPartner brief says <i>"Do not design anything around TradingView charts"</i>, so I left out every action that draws on the chart. Your original depends on them: Mark exit, Mark London/NY levels, news on chart, level alerts, and the engulf/FVG/SFP monitors. The proposal below brings them back as a <b>Chart tools</b> group with no TradingView branding, so it still works if the data source changes. Confirm and I'll build it.</div>
+
+<h2>1 · Title bar</h2><p class="k">Rule: live safety states stay visible as words. Everything else sits behind one click.</p>
+<table><tr><th>Original</th><th>Status</th><th>Where it goes</th></tr>
+<tr><td>Size guard / Per-trade stop / Protection chips</td><td><span class="st miss">MISSING</span></td><td>A <b>Guards</b> cluster right of the account pill: three dots, each with a one-word state (ARMED / BLIND / OFF). It goes red and pulses on failure; click to arm or repair.</td></tr>
+<tr><td>YOU / ASSIST (who places trades)</td><td><span class="st miss">MISSING</span></td><td>Small segmented control beside the account pill. It answers a different question from the account, so it gets its own control.</td></tr>
+<tr><td>TradingView status + live-feed self-test</td><td><span class="st miss">MISSING</span></td><td>A <b>Feed ●</b> chip in the title bar. Clicking it opens the three checks and re-runs them.</td></tr>
+<tr><td>Kill TradingView / Reconnect</td><td><span class="st miss">MISSING</span></td><td>Inside the Feed chip menu, red. It changes to amber "Reconnect" once killed.</td></tr>
+<tr><td>Session clock (IST · NY LIVE)</td><td><span class="st miss">MISSING</span></td><td>Right side of the title bar, mono type.</td></tr>
+<tr><td>Instrument + live price + timeframe</td><td><span class="st miss">MISSING</span></td><td>Title bar, left of the tabs: <code>MNQ 20,423.50 · 15M</code>.</td></tr>
+<tr><td>EVAL / FUNDED, 50K / 100K / 150K</td><td><span class="st part">PARTIAL</span></td><td>Already in the account pill and picker. Keep them there.</td></tr>
+<tr><td>Plan chip (day plan summary)</td><td><span class="st miss">MISSING</span></td><td>Moves into the left panel's <b>Today</b> section (see 3).</td></tr>
+<tr><td>Theme switch (Indigo / Graphite / Paper)</td><td><span class="st part">PARTIAL</span></td><td>Settings → Appearance, with skin + mode. Tweaks only exist in the mockup.</td></tr>
+<tr><td>Account, Settings</td><td><span class="st ok">PRESENT</span></td><td>—</td></tr></table>
+
+<h2>2 · Full-width alarms</h2>
+<table><tr><th>Original</th><th>Status</th><th>Where it goes</th></tr>
+<tr><td>"TRADINGVIEW DISCONNECTED" kill bar</td><td><span class="st miss">MISSING</span></td><td>Above the title bar, solid red, pulsing. Same as the original. Never hidden.</td></tr>
+<tr><td>Live-feed health banner (which leg is down + repair)</td><td><span class="st miss">MISSING</span></td><td>Same slot, amber. Only shows while a check fails.</td></tr>
+<tr><td>Alert banner / engulf popup notifications</td><td><span class="st miss">MISSING</span></td><td>A toast at the top-right of the content area. It also posts into Jessi as a warning message.</td></tr>
+<tr><td>Breached banner</td><td><span class="st ok">PRESENT</span></td><td>—</td></tr></table>
+
+<h2>3 · Left panel (same 290px)</h2><p class="k">Order: Cushion → Since your last exit → Today → Account → No-trade windows → actions. Each block below the cushion is one row that expands in place, like the original flyouts.</p>
+<table><tr><th>Original</th><th>Status</th><th>Where it goes</th></tr>
+<tr><td>Since your last exit (pinned) + money at 2c / 4c</td><td><span class="st miss">MISSING</span></td><td>Directly under Cushion, always open (your rule: "constant"). One verdict line plus the points/$ line.</td></tr>
+<tr><td>Mark exit on chart</td><td><span class="st miss">MISSING</span></td><td>Text link inside that block.</td></tr>
+<tr><td>Balance, floor, target, day cap</td><td><span class="st ok">PRESENT</span></td><td>—</td></tr>
+<tr><td>Day stop, buffer (funded), next payout, hard floor</td><td><span class="st part">PARTIAL</span></td><td>Add to the same quiet list. Buffer and payout show in FUNDED only.</td></tr>
+<tr><td>GO / NO-GO badge</td><td><span class="st miss">MISSING</span></td><td>Pill beside "Today".</td></tr>
+<tr><td>Day plan: Day done at, satisfaction, eval chunk, stops left, streak gate, payout watch</td><td><span class="st miss">MISSING</span></td><td>Today row expands to show these, each with its − value + stepper.</td></tr>
+<tr><td>Trades + pips, size, break</td><td><span class="st part">PARTIAL</span></td><td>The count is shown. Add the pips bar, size and break under the Today P&amp;L.</td></tr>
+<tr><td>Size cap 2–6 stepper</td><td><span class="st miss">MISSING</span></td><td>Today row, first control, with the note "6 is the hard ceiling".</td></tr>
+<tr><td>Account actions: Eval breached / Cleared → Funded / First payout</td><td><span class="st miss">MISSING</span></td><td>An <b>Account</b> row that expands. Destructive actions sit last and need a confirm.</td></tr>
+<tr><td>No-trade windows (ForexFactory week, refresh, 📍 chart)</td><td><span class="st miss">MISSING</span></td><td>A row with the next event and time. It expands to the week list. Goes red during a blackout.</td></tr>
+<tr><td>End Session / End Day &amp; Save</td><td><span class="st ok">PRESENT</span></td><td>—</td></tr>
+<tr><td>Today's Maru</td><td><span class="st ok">PRESENT</span></td><td>New (Maru spec).</td></tr></table>
+
+<h2>4 · Quick actions</h2>
+<table><tr><th>Original</th><th>Status</th><th>Where it goes</th></tr>
+<tr><td>Pre-Session Check</td><td><span class="st part">PARTIAL</span></td><td>Primary button at the top of Today → "Before you trade". It opens the full checklist (see 5).</td></tr>
+<tr><td>Full Analysis</td><td><span class="st miss">MISSING</span></td><td>Today → Setup header button, plus a Jessi quick reply.</td></tr>
+<tr><td>Mark London levels, Mark NY levels</td><td><span class="st miss">MISSING</span></td><td>Today → <b>Chart tools ⋯</b> menu.</td></tr>
+<tr><td>Alerts on London / NY levels</td><td><span class="st miss">MISSING</span></td><td>Chart tools menu.</td></tr>
+<tr><td>Power of 3 (AMD), P3 Monitor</td><td><span class="st miss">MISSING</span></td><td>Today → Monitors section (P3 Monitor is a toggle) and the Chart tools menu (one-off run).</td></tr>
+<tr><td>Scan Watchlist</td><td><span class="st miss">MISSING</span></td><td>Chart tools menu.</td></tr>
+<tr><td>Analyze Good Trade (screenshot upload)</td><td><span class="st miss">MISSING</span></td><td>Review → Journal entry → "＋ screenshot → analyze".</td></tr>
+<tr><td>Reconcile with broker export</td><td><span class="st part">PARTIAL</span></td><td>"Import broker CSV" link exists. Rename it and open the compare-then-confirm flow.</td></tr></table>
+
+<h2>5 · The 13 right-panel tabs → Today · Review · Accounts</h2>
+<table><tr><th>Original tab</th><th>Status</th><th>New home</th></tr>
+<tr><td>Analysis: trade ticket (Confirm to place), playbooks, bias, key level, framework steps, last engulf, good-trade review</td><td><span class="st part">PARTIAL</span></td><td><b>Today → Setup.</b> Bias and levels are shown. Add the trade ticket card (stop / target / Confirm), the playbook switch, the key level and the last signal.</td></tr>
+<tr><td>Analysis: Engulf monitor 1H/30m/15m/5m, FVG, SFP + "Check now"</td><td><span class="st miss">MISSING</span></td><td><b>Today → Monitors.</b> One row per monitor: name, last fire, on/off, ↻ check.</td></tr>
+<tr><td>Checklist: loop focus, weekend screen time, body check, session, today's plan, playbook, 5-step framework, HTF alignment, liquidity &amp; structure, 5M entry, risk gate, PRE-TRADE DONE / Skip, streak</td><td><span class="st part">PARTIAL</span></td><td><b>Today → Before you trade</b> becomes a short stepper (Body → Session → Plan → Framework → Risk gate) with a progress count. The current mockup only has 3 of about 12 items.</td></tr>
+<tr><td>Brief (pre-NY tape brief)</td><td><span class="st miss">MISSING</span></td><td><b>Today</b>, top section, collapsible. Open before 19:00 IST, collapsed after.</td></tr>
+<tr><td>Journal (calendar, entries, save, screenshots)</td><td><span class="st part">PARTIAL</span></td><td><b>Review → Journal.</b> Add Save, screenshots and the account-breached action.</td></tr>
+<tr><td>Forensics (coverage, MAE/MFE, hold, every-trade table, filters)</td><td><span class="st miss">MISSING</span></td><td><b>Review → Trades</b> section. The coverage line comes first, then the table with the All / Measured / Not-measured filter.</td></tr>
+<tr><td>Week (verdict, KPIs, bigger picture, day-by-day, money × process, loss donut, notes, commitment)</td><td><span class="st miss">MISSING</span></td><td><b>Review</b>, with a Month / Week switch at the top. Week shows the weekly report.</td></tr>
+<tr><td>Insights</td><td><span class="st part">PARTIAL</span></td><td>Review → pattern line (present). Add the day cards.</td></tr>
+<tr><td>Alignment (rules as enforced + mind notes / armed lessons)</td><td><span class="st miss">MISSING</span></td><td><b>Accounts → Rules &amp; lessons</b> (or a 4th tab, see below).</td></tr>
+<tr><td>Rules</td><td><span class="st miss">MISSING</span></td><td>Same section, read-only view of <code>rules.json</code> values with the day each one changed.</td></tr>
+<tr><td>Ladder (size ladder, reset actuals)</td><td><span class="st miss">MISSING</span></td><td>Same section.</td></tr>
+<tr><td>Roadmap (90-day apprenticeship, 3 stages, daily protocol)</td><td><span class="st part">PARTIAL</span></td><td>The "Stage 1 · day 23 of 30" label in Today opens it as a drawer.</td></tr>
+<tr><td>Lifetime (all accounts, read-only)</td><td><span class="st miss">MISSING</span></td><td><b>Accounts → Lifetime record</b> link under the family.</td></tr>
+<tr><td>Cost (+ All-accounts database report)</td><td><span class="st ok">PRESENT</span></td><td>Accounts → Costs. Add the "Open all-accounts report" link.</td></tr>
+<tr><td>⛶ Full-screen right panel</td><td><span class="st miss">MISSING</span></td><td>Icon at the right end of the tab row. It hides the left panel and Jessi for reading.</td></tr></table>
+
+<h2>6 · Chat (Jessi) and bottom strip</h2>
+<table><tr><th>Original</th><th>Status</th><th>Where it goes</th></tr>
+<tr><td>Debate · Scalper · Voice modes, Refresh</td><td><span class="st miss">MISSING</span></td><td>Jessi dock header: three small toggles next to her name. Voice is a mic icon in the input.</td></tr>
+<tr><td>IN TRADE panel (peak R, giveback, thesis)</td><td><span class="st miss">MISSING</span></td><td>Shown only while a position is open, pinned at the top of the content area across all tabs. The left Maru grows its wick live.</td></tr>
+<tr><td>Hint chips (pre-session, analyze, 4H bias…)</td><td><span class="st part">PARTIAL</span></td><td>Quick replies exist. Add the standing hint chips above the input when it's focused.</td></tr>
+<tr><td>Message types (coaching / rule break / correction)</td><td><span class="st ok">PRESENT</span></td><td>—</td></tr>
+<tr><td>Guardrail HUD strip (LIVE · CLEAR · trades · stop · ratchet · size · vol · score · broker count) + quick Log trade</td><td><span class="st miss">MISSING</span></td><td>A single 32px mono line in the Jessi dock, left of the input. Click it for the full breakdown. Log trade goes in the same dock.</td></tr></table>
+
+<h2>7 · App-level</h2>
+<table><tr><th>Original</th><th>Status</th><th>Where it goes</th></tr>
+<tr><td>Account gate on every launch</td><td><span class="st part">PARTIAL</span></td><td>The picker exists but doesn't open on load. Make it open on load.</td></tr>
+<tr><td>Settings (API keys, theme, rules file)</td><td><span class="st miss">MISSING</span></td><td>⚙ opens a settings sheet.</td></tr>
+<tr><td>Day Recap modal ("Today's one fix")</td><td><span class="st miss">MISSING</span></td><td>Opens after End session, with the final Maru beside the fix.</td></tr></table>
+
+<h2>Decision needed</h2>
+<p class="lead">Putting everything back into three tabs makes <b>Today</b> long: Brief, Before you trade, Setup, Monitors, Trades. Two options:</p>
+<p class="lead"><b>A. Keep 3 tabs.</b> Today gets a small in-page jump list (Brief · Checklist · Setup · Monitors · Trades), and Rules / Ladder / Alignment live under Accounts.</p>
+<p class="lead"><b>B. 4 tabs:</b> Today · Review · Rules · Accounts. Rules, Ladder, Alignment and Roadmap get their own home. This is the closest match to how you work in the original.</p>
+</main></body></html>

@@ -1,0 +1,471 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found]){display:none!important}</style></head><body>
+<title>Maru the Candle</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#F6F5F2; --panel:#FFFFFF; --panel2:#ECEAE4;
+  --rule:#DCD9D1; --rule2:#C3BFB4;
+  --ink:#16150F; --ink2:#55524A; --ink3:#86827A;
+  --mark:#B4551E;
+  --up:#1C7A4F; --down:#B8333F; --flat:#86827A;
+  --shadow:0 1px 2px rgba(22,21,15,.05), 0 10px 30px rgba(22,21,15,.07);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#0E0F0C; --panel:#171914; --panel2:#1F221B;
+    --rule:#2C3027; --rule2:#434939;
+    --ink:#F0EEE6; --ink2:#A09C90; --ink3:#726E64;
+    --mark:#E08445;
+    --up:#4FBF86; --down:#E8606C; --flat:#726E64;
+    --shadow:0 1px 2px rgba(0,0,0,.45), 0 12px 34px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0E0F0C; --panel:#171914; --panel2:#1F221B;
+  --rule:#2C3027; --rule2:#434939;
+  --ink:#F0EEE6; --ink2:#A09C90; --ink3:#726E64;
+  --mark:#E08445;
+  --up:#4FBF86; --down:#E8606C; --flat:#726E64;
+  --shadow:0 1px 2px rgba(0,0,0,.45), 0 12px 34px rgba(0,0,0,.4);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);
+  font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:15px;line-height:1.62;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:40px 26px 96px}
+h1,h2,h3,h4{text-wrap:balance;margin:0}
+:focus-visible{outline:2px solid var(--mark);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.eyebrow{font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:500;
+  letter-spacing:.15em;text-transform:uppercase;color:var(--ink3)}
+
+/* ─── Masthead: the name beside the glyph ─── */
+.mast{display:grid;grid-template-columns:auto minmax(0,1fr);gap:34px;align-items:center;
+  border-bottom:2px solid var(--ink);padding-bottom:26px;margin-bottom:16px}
+@media(max-width:700px){.mast{grid-template-columns:1fr;gap:20px}}
+.mast h1{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;
+  font-size:clamp(40px,6.6vw,74px);line-height:.92;letter-spacing:-.035em;margin:9px 0 0}
+.mast .kanji{font-size:17px;color:var(--ink3);margin-top:12px;
+  font-family:'IBM Plex Sans',sans-serif;font-style:italic}
+.mast .kanji b{font-style:normal;color:var(--ink);font-weight:600}
+
+.runin{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--rule);margin-bottom:54px}
+.runin div{flex:1 1 190px;padding:15px 19px 17px;border-right:1px solid var(--rule)}
+.runin div:last-child{border-right:none}
+.runin dt{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--ink3);margin-bottom:5px}
+.runin dd{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.46}
+.runin dd b{color:var(--ink);font-weight:600}
+
+.sechead{margin:78px 0 28px;border-top:1px solid var(--rule2);padding-top:19px}
+.sechead h2{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:27px;
+  letter-spacing:-.022em;margin-top:8px}
+.sechead p{color:var(--ink2);max-width:68ch;margin:11px 0 0;font-size:14.5px}
+.sechead p b{color:var(--ink);font-weight:600}
+
+/* ─── The rule box: Jessi vs Maru ─── */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule);
+  border:1px solid var(--rule)}
+@media(max-width:700px){.split{grid-template-columns:1fr}}
+.split>div{background:var(--panel);padding:24px 22px 26px}
+.split h4{font-family:'Bricolage Grotesque',sans-serif;font-size:19px;font-weight:700;
+  letter-spacing:-.02em;margin-bottom:4px}
+.split .role{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--mark);margin-bottom:10px}
+.split p{margin:0 0 10px;font-size:14px;color:var(--ink2);line-height:1.56}
+.split p:last-child{margin-bottom:0}
+.split p b{color:var(--ink);font-weight:600}
+.verdict{margin-top:22px;padding:17px 20px;border:1px solid var(--ink);
+  background:var(--panel2);font-size:15px;line-height:1.55}
+.verdict b{font-weight:600}
+
+/* ─── Stage strip ─── */
+.stages{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--rule);
+  border:1px solid var(--rule)}
+@media(max-width:860px){.stages{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.stages{grid-template-columns:1fr}}
+.stage{background:var(--panel);padding:22px 17px 24px;display:flex;flex-direction:column}
+.stage .sn{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink3);
+  letter-spacing:.1em;margin-bottom:14px}
+.stage figure{margin:0 0 18px;display:grid;place-items:center;height:150px}
+.stage svg{display:block;height:150px;width:auto}
+.stage h4{font-family:'Bricolage Grotesque',sans-serif;font-size:18px;font-weight:700;
+  letter-spacing:-.02em;margin-bottom:7px}
+.stage .meaning{font-size:13px;color:var(--ink2);line-height:1.5;margin:0 0 14px;flex:1}
+.stage .gate{font-family:'IBM Plex Mono',monospace;font-size:10.5px;line-height:1.65;
+  color:var(--ink);background:var(--panel2);border-left:2px solid var(--mark);
+  padding:9px 10px;overflow-wrap:anywhere}
+.stage .gate em{font-style:normal;color:var(--ink3);display:block;margin-bottom:3px;
+  letter-spacing:.09em;text-transform:uppercase;font-size:9px}
+.stage.reached{background:var(--panel)}
+.stage .flag{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.09em;
+  text-transform:uppercase;margin-top:11px;color:var(--up)}
+.stage .flag.never{color:var(--ink3)}
+
+/* ─── History chart ─── */
+.chartwrap{border:1px solid var(--rule);background:var(--panel);padding:26px 24px 20px}
+.chartwrap .ct{display:flex;flex-wrap:wrap;gap:18px;align-items:baseline;margin-bottom:20px}
+.chartwrap h3{font-family:'Bricolage Grotesque',sans-serif;font-size:20px;font-weight:600;
+  letter-spacing:-.02em}
+.chartwrap .leg{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink3);
+  letter-spacing:.06em;display:flex;gap:16px;flex-wrap:wrap}
+.chartscroll{overflow-x:auto}
+.chartscroll svg{display:block;width:100%;min-width:620px;height:auto}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:1px;
+  background:var(--rule);border:1px solid var(--rule);border-top:none}
+.readout div{background:var(--panel);padding:17px 18px 19px}
+.readout dt{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--ink3);margin-bottom:6px}
+.readout dd{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.5}
+.readout dd b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ─── Surfaces ─── */
+.surf{display:grid;grid-template-columns:repeat(auto-fit,minmax(272px,1fr));gap:1px;
+  background:var(--rule);border:1px solid var(--rule)}
+.surf>div{background:var(--panel);padding:21px 19px 23px}
+.surf .where{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--mark);margin-bottom:9px}
+.surf h4{font-family:'Bricolage Grotesque',sans-serif;font-size:17px;font-weight:600;
+  letter-spacing:-.018em;margin-bottom:7px;line-height:1.26}
+.surf p{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.55}
+.surf p b{color:var(--ink);font-weight:600}
+.surf code,.inlinecode{font-family:'IBM Plex Mono',monospace;font-size:11.5px;
+  background:var(--panel2);padding:1px 4px;border-radius:2px;color:var(--ink)}
+
+/* ─── Alternates ─── */
+.alts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1px;
+  background:var(--rule);border:1px solid var(--rule)}
+.alt{background:var(--panel);padding:22px 20px 24px}
+.alt h4{font-family:'Bricolage Grotesque',sans-serif;font-size:18px;font-weight:700;
+  letter-spacing:-.02em;margin-bottom:8px}
+.alt p{margin:0 0 10px;font-size:13.5px;color:var(--ink2);line-height:1.55}
+.alt .cost{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink3);
+  letter-spacing:.06em;border-top:1px solid var(--rule);padding-top:10px;margin-top:12px}
+
+footer{margin-top:72px;padding-top:21px;border-top:2px solid var(--ink);
+  font-size:14px;color:var(--ink2);max-width:70ch}
+footer b{color:var(--ink);font-weight:600}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <svg width="112" height="160" viewBox="0 0 112 160" role="img" aria-label="Maru, drawn as a candlestick with a solid body and short wicks">
+    <line x1="56" y1="8" x2="56" y2="36" stroke="var(--ink)" stroke-width="4"/>
+    <rect x="22" y="36" width="68" height="92" rx="2" fill="var(--up)"/>
+    <line x1="56" y1="128" x2="56" y2="152" stroke="var(--ink)" stroke-width="4"/>
+    <circle cx="42" cy="68" r="4.5" fill="var(--ground)"/>
+    <circle cx="70" cy="68" r="4.5" fill="var(--ground)"/>
+  </svg>
+  <div>
+    <div class="eyebrow">MNQ Co-Pilot · Character direction · 20 Oct 2026</div>
+    <h1>Maru<br>the Candle</h1>
+    <p class="kanji"><b>丸</b> — whole, unbroken, nothing shaved off. A <b>marubozu</b> is a candle with no wicks: it opened at its low, closed at its high, and gave back nothing. The character is named after the state he is trying to reach.</p>
+  </div>
+</header>
+
+<dl class="runin">
+  <div><dt>What he is</dt><dd>A candlestick. <b>Your</b> candlestick — his shape each day is computed from your own record, not chosen.</dd></div>
+  <div><dt>What he never does</dt><dd><b>Speak.</b> Jessi has the voice. Two talking coaches contradict each other.</dd></div>
+  <div><dt>Drawn from</dt><dd><code>DATA/gr_history.json</code> — it already stores <b>giveback, disc, maxSize, over, revenge</b> per day.</dd></div>
+  <div><dt>Status</dt><dd>9 real trading days on file. He has reached the final stage <b>once</b>.</dd></div>
+</dl>
+
+<!-- ═══════════ THE RULE ═══════════ -->
+<div class="sechead">
+  <div class="eyebrow">First, the thing that makes him work</div>
+  <h2>Maru is seen. Jessi is heard.</h2>
+  <p>The obvious move is a mascot who gives advice. It's also the move that breaks the app: you already have a coach with a persona, a voice, tool access and the authority to emit a <code class="inlinecode">TRADE_TICKET</code>. A second character with opinions is <b>a second coach</b>, and the first time they disagree the user stops trusting both.</p>
+</div>
+
+<div class="split">
+  <div>
+    <div class="role">The voice</div>
+    <h4>Jessi</h4>
+    <p>Interprets, argues, escalates, refuses. Reads the room. Says <b>"today is a rebuild day — smallest size, one setup."</b></p>
+    <p>She has judgment, which means she can be wrong, which means she has to be able to explain herself. That's a speaking role.</p>
+  </div>
+  <div>
+    <div class="role">The state</div>
+    <h4>Maru</h4>
+    <p>Is drawn. Has no opinion, no dialogue, no personality beyond posture. He is <b>a rendering of what happened</b>, the way a thermometer is a rendering of temperature.</p>
+    <p>He can never be wrong, because he isn't claiming anything. He's just the shape your day made.</p>
+  </div>
+</div>
+
+<div class="verdict">
+  <b>The split is the whole design.</b> Jessi points at Maru and says what she thinks. Maru stands there being the evidence. That's why he can share a screen with an existing persona instead of fighting it — and it's the one rule I would not bend, whichever visual theme you pick.
+</div>
+
+<!-- ═══════════ THE FIVE STAGES ═══════════ -->
+<div class="sechead">
+  <div class="eyebrow">The arc</div>
+  <h2>Five forms, and you have to earn each one</h2>
+  <p>Every stage is a real candlestick pattern any trader on earth recognises on sight — no translation, no legend, no onboarding. The geometry carries the meaning: <b>the body is what you kept, the wicks are what you reached for and gave back.</b> Each gate below is a condition over fields that already exist in your history file.</p>
+</div>
+
+<div class="stages">
+
+  <div class="stage reached">
+    <div class="sn">STAGE 01</div>
+    <figure>
+      <svg viewBox="0 0 76 150" role="img" aria-label="Doji: long wicks, no body">
+        <line x1="38" y1="14" x2="38" y2="73" stroke="var(--flat)" stroke-width="3"/>
+        <rect x="10" y="73" width="56" height="4" fill="var(--flat)"/>
+        <line x1="38" y1="77" x2="38" y2="136" stroke="var(--flat)" stroke-width="3"/>
+      </svg>
+    </figure>
+    <h4>Doji</h4>
+    <p class="meaning">All movement, nothing retained. A full day of trading that ends exactly where it started. This is where everyone begins.</p>
+    <div class="gate"><em>Gate</em>n &ge; 1</div>
+    <div class="flag">Reached</div>
+  </div>
+
+  <div class="stage reached">
+    <div class="sn">STAGE 02</div>
+    <figure>
+      <svg viewBox="0 0 76 150" role="img" aria-label="Long wick: huge upper wick, tiny red body">
+        <line x1="38" y1="8" x2="38" y2="86" stroke="var(--down)" stroke-width="3"/>
+        <rect x="10" y="86" width="56" height="13" rx="1" fill="var(--down)"/>
+        <line x1="38" y1="99" x2="38" y2="124" stroke="var(--down)" stroke-width="3"/>
+      </svg>
+    </figure>
+    <h4>Long Wick</h4>
+    <p class="meaning">Reached high and handed it all back. The oversizer's signature — the wick is the money you were up before you escalated.</p>
+    <div class="gate"><em>Gate</em>giveback &gt; 0.5 &times; peak</div>
+    <div class="flag">Reached &middot; 09 Jul</div>
+  </div>
+
+  <div class="stage reached">
+    <div class="sn">STAGE 03</div>
+    <figure>
+      <svg viewBox="0 0 76 150" role="img" aria-label="Spinning top: moderate wicks, small body">
+        <line x1="38" y1="20" x2="38" y2="60" stroke="var(--up)" stroke-width="3"/>
+        <rect x="10" y="60" width="56" height="32" rx="1" fill="var(--up)"/>
+        <line x1="38" y1="92" x2="38" y2="130" stroke="var(--up)" stroke-width="3"/>
+      </svg>
+    </figure>
+    <h4>Spinning Top</h4>
+    <p class="meaning">A body appears. Small, and the wicks still outweigh it, but for the first time the day left something behind.</p>
+    <div class="gate"><em>Gate</em>giveback &lt; 0.25 &times; peak</div>
+    <div class="flag">Reached &middot; 21 Jul</div>
+  </div>
+
+  <div class="stage reached">
+    <div class="sn">STAGE 04</div>
+    <figure>
+      <svg viewBox="0 0 76 150" role="img" aria-label="Real body: body larger than wicks">
+        <line x1="38" y1="26" x2="38" y2="42" stroke="var(--up)" stroke-width="3"/>
+        <rect x="10" y="42" width="56" height="70" rx="1" fill="var(--up)"/>
+        <line x1="38" y1="112" x2="38" y2="128" stroke="var(--up)" stroke-width="3"/>
+      </svg>
+    </figure>
+    <h4>Real Body</h4>
+    <p class="meaning">The body is now bigger than what you gave back. This is the first stage that requires trading <em>inside the size cap</em> — not profit, size.</p>
+    <div class="gate"><em>Gate</em>maxSize &le; 4 &amp;&amp; over == 0</div>
+    <div class="flag">Reached once &middot; 20 Jul</div>
+  </div>
+
+  <div class="stage">
+    <div class="sn">STAGE 05</div>
+    <figure>
+      <svg viewBox="0 0 76 150" role="img" aria-label="Marubozu: solid body, no wicks">
+        <rect x="10" y="18" width="56" height="114" rx="1" fill="var(--up)"/>
+      </svg>
+    </figure>
+    <h4>Marubozu</h4>
+    <p class="meaning">No wicks at all. Took what the session offered and returned none of it. Not the biggest day — the <b>cleanest</b> one.</p>
+    <div class="gate"><em>Gate</em>disc &ge; 85 &amp;&amp; giveback == 0 &amp;&amp; revenge &le; 1</div>
+    <div class="flag">Reached once &middot; 17 Jul</div>
+  </div>
+
+</div>
+
+<!-- ═══════════ HIS ACTUAL RECORD ═══════════ -->
+<div class="sechead">
+  <div class="eyebrow">The story, already written</div>
+  <h2>He has been a Marubozu. Once.</h2>
+  <p>This is not a mockup. Every candle below is one real row of <code class="inlinecode">gr_history.json</code>, drawn the way Maru would draw it: <b>body = the day's P&amp;L, upper wick = the peak you reached before giving it back</b> (<code class="inlinecode">pnl + giveback</code>). Nine days, in order.</p>
+</div>
+
+<div class="chartwrap">
+  <div class="ct">
+    <h3>08 Jul &ndash; 21 Jul 2026</h3>
+    <div class="leg"><span>BODY = kept</span><span>WICK = reached, then returned</span><span>n = trades that day</span></div>
+  </div>
+  <div class="chartscroll">
+  <svg viewBox="0 0 400 252" role="img" aria-label="Nine trading days drawn as candles. Day two shows a huge upper wick: the account reached plus 735 dollars and closed down 1040. The last three days are progressively smaller and cleaner.">
+    <!-- zero line -->
+    <line x1="14" y1="94" x2="392" y2="94" stroke="var(--rule2)" stroke-width="1"/>
+    <text x="14" y="90" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink3)">$0</text>
+    <!-- +735 guide -->
+    <line x1="14" y1="16.6" x2="392" y2="16.6" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+    <text x="14" y="13" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink3)">+$735 peak, day 2</text>
+
+    <!-- d1 07-08: pnl -27 (y 96.8) top -18 (y 95.9) -->
+    <g>
+      <line x1="39" y1="95.9" x2="39" y2="96.8" stroke="var(--down)" stroke-width="2"/>
+      <rect x="27" y="94" width="24" height="2.8" fill="var(--down)"/>
+      <text x="39" y="232" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">08 Jul</text>
+      <text x="39" y="243" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">n2</text>
+    </g>
+    <!-- d2 07-09: pnl -1040 (y 203.5) top +735 (y 16.6) -->
+    <g>
+      <line x1="80" y1="16.6" x2="80" y2="203.5" stroke="var(--down)" stroke-width="2"/>
+      <rect x="68" y="94" width="24" height="109.5" fill="var(--down)"/>
+      <text x="80" y="232" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">09 Jul</text>
+      <text x="80" y="243" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">n21</text>
+    </g>
+    <!-- d3 07-13: pnl 445 (y 47.2) -->
+    <g>
+      <rect x="109" y="47.2" width="24" height="46.8" fill="var(--up)"/>
+      <text x="121" y="232" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">13 Jul</text>
+      <text x="121" y="243" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">n17</text>
+    </g>
+    <!-- d4 07-14: pnl 517 (y 39.6) -->
+    <g>
+      <rect x="150" y="39.6" width="24" height="54.4" fill="var(--up)"/>
+      <text x="162" y="232" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">14 Jul</text>
+      <text x="162" y="243" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">n24</text>
+    </g>
+    <!-- d5 07-15: pnl 600 (y 30.8) -->
+    <g>
+      <rect x="191" y="30.8" width="24" height="63.2" fill="var(--up)"/>
+      <text x="203" y="232" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">15 Jul</text>
+      <text x="203" y="243" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">n10</text>
+    </g>
+    <!-- d6 07-16: pnl -438.5 (y 140.2) top +77 (y 85.9) -->
+    <g>
+      <line x1="244" y1="85.9" x2="244" y2="140.2" stroke="var(--down)" stroke-width="2"/>
+      <rect x="232" y="94" width="24" height="46.2" fill="var(--down)"/>
+      <text x="244" y="232" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">16 Jul</text>
+      <text x="244" y="243" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">n32</text>
+    </g>
+    <!-- d7 07-17: pnl 434 (y 48.3) MARUBOZU -->
+    <g>
+      <rect x="273" y="48.3" width="24" height="45.7" fill="var(--up)"/>
+      <rect x="271.5" y="46.8" width="27" height="48.7" fill="none" stroke="var(--mark)" stroke-width="1.5"/>
+      <text x="285" y="232" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--mark)">17 Jul</text>
+      <text x="285" y="243" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--mark)">n5</text>
+      <text x="285" y="40" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--mark)">MARUBOZU</text>
+    </g>
+    <!-- d8 07-20: pnl 21 (y 91.8) -->
+    <g>
+      <rect x="314" y="91.8" width="24" height="2.6" fill="var(--up)"/>
+      <text x="326" y="232" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">20 Jul</text>
+      <text x="326" y="243" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">n1</text>
+    </g>
+    <!-- d9 07-21: pnl -152.5 (y 110.1) top -7.5 (y 94.8) -->
+    <g>
+      <line x1="367" y1="94.8" x2="367" y2="110.1" stroke="var(--down)" stroke-width="2"/>
+      <rect x="355" y="94" width="24" height="16.1" fill="var(--down)"/>
+      <text x="367" y="232" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">21 Jul</text>
+      <text x="367" y="243" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7" fill="var(--ink3)">n5</text>
+    </g>
+
+    <!-- annotation bracket for day 2 wick -->
+    <text x="96" y="30" font-family="IBM Plex Sans, sans-serif" font-size="8" fill="var(--ink2)" font-style="italic">up $735, closed &minus;$1,040 &mdash; gave back $1,775</text>
+  </svg>
+  </div>
+</div>
+
+<div class="readout">
+  <div>
+    <dt>The wick that defines him</dt>
+    <dd><b>09 Jul</b> — 21 trades, size up to 18 against a cap of 4, 10 revenge entries. He was <b>+$735</b> and closed <b>&minus;$1,040</b>. That single wick is the whole pain point in one shape.</dd>
+  </div>
+  <div>
+    <dt>The day he was whole</dt>
+    <dd><b>17 Jul</b> — 5 trades, discipline <b>90</b>, giveback <b>$0</b>, average loss <b>&minus;$3.50</b>. Not his biggest day. His cleanest.</dd>
+  </div>
+  <div>
+    <dt>What the chart actually says</dt>
+    <dd>Trades per day ran <b>32 → 5 → 1 → 5</b> at the end. Maru gets <b>smaller</b> as he gets better, which is the opposite of what a progress bar would show.</dd>
+  </div>
+  <div>
+    <dt>And he can regress</dt>
+    <dd>21 Jul slid back to a wick. Stages are <b>recomputed every day</b>, never banked. A badge you keep after you stop earning it is a lie the app tells you.</dd>
+  </div>
+</div>
+
+<!-- ═══════════ WHERE HE APPEARS ═══════════ -->
+<div class="sechead">
+  <div class="eyebrow">Placement</div>
+  <h2>Five surfaces, one character, no new data</h2>
+  <p>Each of these reads from something the app already computes. Nothing here needs a new store, a new message type, or a new field.</p>
+</div>
+
+<div class="surf">
+  <div>
+    <div class="where">Login</div>
+    <h4>Yesterday, as a shape</h4>
+    <p>Maru stands as he closed last session. On 09 Jul he'd be <b>almost all wick</b>. You see what you did before you type your password — and before you can argue with it.</p>
+  </div>
+  <div>
+    <div class="where">Cockpit, corner</div>
+    <h4>He forms while you trade</h4>
+    <p>Body grows with live P&amp;L from <code>pollTVBrokerAccount</code>. The moment you go below your session peak, <b>a wick starts extending above him</b> — giveback made visible while it's still reversible.</p>
+  </div>
+  <div>
+    <div class="where">Day Recap</div>
+    <h4>Final form, and which stage</h4>
+    <p>The modal already leads with <b>Today's one fix</b>. Maru's finished candle sits beside it, so the fix has a picture attached rather than being the fourth line of text.</p>
+  </div>
+  <div>
+    <div class="where">Week tab</div>
+    <h4>Five Marus in a row</h4>
+    <p>The week <em>is</em> a candle chart. It plugs straight into <code>week-rollup.js</code>'s money × process quadrant — the quadrant says which box, the candles say how you got there.</p>
+  </div>
+  <div>
+    <div class="where">Pattern memory</div>
+    <h4>The form you keep returning to</h4>
+    <p>THE LOOP fires on repeats. Give it Maru's recurring shape: <b>"this is the fourth long-wick in nineteen days."</b> One image carries what a paragraph of recurrence stats does not.</p>
+  </div>
+  <div>
+    <div class="where">The long view</div>
+    <h4>His career is the chart</h4>
+    <p>Every past Maru stays on the strip. <b>The character's history and the product's core visual are the same object</b> — which is what makes him a story rather than a mascot.</p>
+  </div>
+</div>
+
+<!-- ═══════════ ACROSS THE TEN ═══════════ -->
+<div class="sechead">
+  <div class="eyebrow">Fit</div>
+  <h2>He survives all ten themes, because he's geometry</h2>
+  <p>Maru is two rectangles and a line. He takes <code class="inlinecode">--green</code>, <code class="inlinecode">--red</code> and <code class="inlinecode">--text</code> from whichever theme wins and needs no redraw — the reason to build a character out of primitives rather than illustration.</p>
+</div>
+
+<div class="alts">
+  <div class="alt">
+    <h4>Strongest pairings</h4>
+    <p><b>03 Depth</b> — he's already made of order-book parts. <b>05 Terminal</b> — a phosphor candle is period-correct. <b>10 Minted</b> — struck metal and a whole, unshaved body are the same idea twice.</p>
+    <p class="cost">No change required</p>
+  </div>
+  <div class="alt">
+    <h4>Needs one adjustment</h4>
+    <p><b>06 Floor</b> and <b>01 Ledger</b> want more warmth than bare geometry gives. Add the two dot-eyes from the masthead above — that's the entire concession, and it's one <code>&lt;circle&gt;</code> pair.</p>
+    <p class="cost">+2 SVG nodes</p>
+  </div>
+  <div class="alt">
+    <h4>If you want a figure instead</h4>
+    <p><b>The Clerk</b> — a small figure who writes your day into the ledger and can't be asked to rewrite it. Fits 01 and 07 beautifully, but needs drawn artwork at every stage and can't be computed from data.</p>
+    <p class="cost">Illustration budget, no data link</p>
+  </div>
+  <div class="alt">
+    <h4>If you want no figure at all</h4>
+    <p><b>The Gauge</b> — the fuel needle from theme 04 and 08 <em>is</em> the character. Maximum restraint, zero charm, and it can't show an arc: a gauge has no memory of last Tuesday.</p>
+    <p class="cost">Cheapest, tells no story</p>
+  </div>
+</div>
+
+<footer>
+  <b>One correction from the last document:</b> the account is now an <b>Apex 50K EOD Drawdown Evaluation</b>, not the generic $2,000 figure I used. There are two walls, routinely confused — a <b>$1,000 daily loss limit</b> that flattens you and pauses until 18:00 ET without failing the account, and the <b>$2,000 EOD drawdown</b> ($48,000 floor) that fails it outright. Maru's gauge should show the one that kills, and name the one that stops the day.
+  <br><br>
+  <b>To proceed:</b> say the word and I'll build Maru as <code class="inlinecode">app/renderer/maru.js</code> — a pure function from one <code class="inlinecode">gr_history</code> row to SVG, unit-tested the way <code class="inlinecode">amd-phase.js</code> is, with no server changes. Pick a theme number alongside it and the login page ships with him already standing on it.
+</footer>
+
+</div>
+
+</body></html>

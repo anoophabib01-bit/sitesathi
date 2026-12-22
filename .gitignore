@@ -34,3 +34,15 @@ ios/
 # Backup files
 *.backup
 *.bak
+
+# Local JDK toolchain downloads / extracted dirs
+jdk17.zip
+jdk17.msi
+jdk17-extracted/
+jdk-17-backup/
+
+# Local tooling / JDK installs (too large for git)
+jdk17.zip
+jdk17.msi
+jdk17-extracted/
+jdk-17-backup/

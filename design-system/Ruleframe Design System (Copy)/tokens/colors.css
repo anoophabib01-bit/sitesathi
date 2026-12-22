@@ -1,0 +1,77 @@
+/* ── App palette (Co-Pilot desktop, G5 port) ─────────────────────────────
+   Three themes, values copied verbatim from app/renderer/styles.css §2727–2790
+   and g5-premium.css §0. :root = Paper. .theme-dark = Indigo. .theme-graphite. */
+:root{
+  --bg:#dcdad3;--surface:#ebe9e2;--surface2:#e0ded6;--surface3:#d4d2c9;
+  --border:#c9c6bc;--border2:#b6b3a7;
+  --text:#2a2925;--text-dim:#84816f;--text-mid:#5f5d55;
+  --red:#a8404a;--green:#3c7a52;--amber:#8a6318;
+  --accent:#33322d;--cyan:#356266;--accent-active-text:#ebe9e2;
+  --red-dim:linear-gradient(90deg,color-mix(in srgb,var(--red) 16%,transparent),transparent 70%); /* @kind color */
+  --green-dim:linear-gradient(90deg,color-mix(in srgb,var(--green) 16%,transparent),transparent 70%); /* @kind color */
+  --amber-dim:linear-gradient(90deg,color-mix(in srgb,var(--amber) 18%,transparent),transparent 70%); /* @kind color */
+  --red-tint:color-mix(in srgb,var(--red) 12%,transparent);
+  --green-tint:color-mix(in srgb,var(--green) 14%,transparent);
+  --amber-tint:color-mix(in srgb,var(--amber) 14%,transparent);
+  --accent-dim:color-mix(in srgb,var(--accent) 10%,transparent);
+  --panel:color-mix(in srgb,var(--surface) 34%,var(--bg));
+  /* session tags (checklist) */
+  --london:#3b82f6;--ny:#a855f7;
+
+  /* semantic aliases */
+  --surface-page:var(--bg);
+  --surface-panel:var(--panel);
+  --surface-card:var(--surface);
+  --surface-inset:var(--surface2);
+  --surface-hover:var(--surface3);
+  --text-body:var(--text);
+  --text-secondary:var(--text-mid);
+  --text-muted:var(--text-dim);
+  --line:var(--border);
+  --line-strong:var(--border2);
+  --state-go:var(--green);
+  --state-stop:var(--red);
+  --state-caution:var(--amber);
+  --state-focus:var(--accent);
+}
+.theme-dark{
+  --bg:#0d0f16;--surface:#161925;--surface2:#1b1f2d;--surface3:#222738;
+  --border:#252a3a;--border2:#363c52;
+  --text:#e7e9f2;--text-dim:#8890a8;--text-mid:#b7bdd0;
+  --red:#f0576b;--green:#3ecf8e;--amber:#f0b64c;
+  --accent:#5b8cff;--cyan:#4fd6e8;--accent-active-text:#fff;
+  --accent-dim:color-mix(in srgb,var(--accent) 12%,transparent);
+  --panel:color-mix(in srgb,var(--surface) 34%,var(--bg));
+  --red-dim:linear-gradient(90deg,color-mix(in srgb,var(--red) 16%,transparent),transparent 70%); /* @kind color */
+  --green-dim:linear-gradient(90deg,color-mix(in srgb,var(--green) 16%,transparent),transparent 70%); /* @kind color */
+  --amber-dim:linear-gradient(90deg,color-mix(in srgb,var(--amber) 18%,transparent),transparent 70%); /* @kind color */
+  --red-tint:color-mix(in srgb,var(--red) 12%,transparent);
+  --green-tint:color-mix(in srgb,var(--green) 14%,transparent);
+  --amber-tint:color-mix(in srgb,var(--amber) 14%,transparent);
+}
+.theme-graphite{
+  --bg:#0b0b0c;--surface:#17171a;--surface2:#1e1e22;--surface3:#26262b;
+  --border:#2c2c31;--border2:#3d3d44;
+  --text:#e8e8ec;--text-dim:#8d8d96;--text-mid:#b4b4bc;
+  --red:#d97b86;--green:#7bc99a;--amber:#c9a35c;
+  --accent:#9aa0ac;--cyan:#8fb3ba;--accent-active-text:#0b0b0c;
+  --accent-dim:color-mix(in srgb,var(--accent) 12%,transparent);
+  --panel:color-mix(in srgb,var(--surface) 34%,var(--bg));
+  --red-dim:linear-gradient(90deg,color-mix(in srgb,var(--red) 16%,transparent),transparent 70%); /* @kind color */
+  --green-dim:linear-gradient(90deg,color-mix(in srgb,var(--green) 16%,transparent),transparent 70%); /* @kind color */
+  --amber-dim:linear-gradient(90deg,color-mix(in srgb,var(--amber) 18%,transparent),transparent 70%); /* @kind color */
+  --red-tint:color-mix(in srgb,var(--red) 12%,transparent);
+  --green-tint:color-mix(in srgb,var(--green) 14%,transparent);
+  --amber-tint:color-mix(in srgb,var(--amber) 14%,transparent);
+}
+
+/* ── Marketing palette (Ruleframe landing) — landing/index.html :root ──── */
+:root{
+  --rf-paper:#f4f2ed;--rf-paper-deep:#eae6dd;--rf-card:#fffefb;
+  --rf-ink:#16161a;--rf-ink-2:#6d6a64;--rf-ink-3:#a5a199;
+  --rf-rule:#dcd7cd;--rf-rule-soft:#e7e3da;
+  --rf-dark:#101011;--rf-dark-raised:#17171a;--rf-dark-rule:#2a2a2d;
+  --rf-dark-ink:#efece5;--rf-dark-ink-2:#8d8a84;
+  --rf-lamp:#c8863a;
+  --rf-ok:#4f6b57;--rf-warn:#8a6a33;--rf-stop:#8d4f3f;
+}

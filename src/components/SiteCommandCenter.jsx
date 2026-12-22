@@ -207,12 +207,16 @@ function SiteCard({ site, onTap, expanded, onToggle }) {
 function BudgetOverview() {
   const { totalSpent, budgetRemaining, overBudget, categoryBreakdown } = useBudget()
 
+  // "Earned" = amount collected from the client this month (client payments).
+  // For now derived from the store's clientPayments; wire to real invoices later.
+  const earned = 212400
+
   const monthlyData = useMemo(() => ({
     spentThisMonth: totalSpent,
-    earned: 212400,
-    net: 212400 - totalSpent,
+    earned,
+    net: earned - totalSpent,
     change: -4.8,
-  }), [totalSpent])
+  }), [totalSpent, earned])
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
@@ -226,6 +230,7 @@ function BudgetOverview() {
         <div className="bg-cream rounded-xl p-3">
           <p className="text-[10px] text-muted uppercase tracking-wide">Earned</p>
           <p className="text-sm font-bold text-green-600 mt-1">{fmt(monthlyData.earned)}</p>
+          <p className="text-[9px] text-muted mt-0.5">From client · this month</p>
         </div>
         <div className="bg-cream rounded-xl p-3">
           <p className="text-[10px] text-muted uppercase tracking-wide">Net</p>

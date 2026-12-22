@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { timeAgo } from '../lib/siteRegistry'
 
 const TERRACOTTA = '#C85A3E'
 const WHATSAPP_GREEN = '#25D366'
 
-export default function SiteOnboarding({ onStart, existingSites = [] }) {
+export default function SiteOnboarding({ onStart, existingSites = [], onBack = null, onDemo = null }) {
   const [choice, setChoice] = useState(null) // 'new' | 'existing'
   const [siteName, setSiteName] = useState('')
   const [floors, setFloors] = useState(['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'])
@@ -16,6 +17,10 @@ export default function SiteOnboarding({ onStart, existingSites = [] }) {
 
   const handleExistingSite = () => {
     onStart({ mode: 'existing' })
+  }
+
+  const handleResumeSite = (site) => {
+    onStart({ mode: 'resume', siteId: site.id, siteName: site.name, floors: site.floors, details: site.details })
   }
 
   const addFloor = () => {
@@ -34,7 +39,13 @@ export default function SiteOnboarding({ onStart, existingSites = [] }) {
     return (
       <div className="min-h-screen bg-cream flex flex-col">
         {/* Header */}
-        <div className="bg-paper px-5 pt-12 pb-8 rounded-b-[2.5rem] text-center">
+        <div className="bg-paper px-5 pt-12 pb-8 rounded-b-[2.5rem] text-center relative">
+          {onBack && (
+            <button onClick={onBack} aria-label="Back"
+              className="absolute left-4 top-4 w-9 h-9 flex items-center justify-center rounded-full bg-cream text-ink text-lg active:scale-95 transition-transform">
+              ←
+            </button>
+          )}
           <span className="text-5xl block mb-4">🏗️</span>
           <h1 className="text-2xl font-bold text-ink mb-2">Welcome to SiteSathi</h1>
           <p className="text-sm text-muted max-w-xs mx-auto">Manage your construction site — materials, workers, bills, and more</p>
@@ -78,18 +89,34 @@ export default function SiteOnboarding({ onStart, existingSites = [] }) {
 
           {existingSites.length > 0 && (
             <div className="mt-8 max-w-sm mx-auto">
-              <p className="text-xs text-muted text-center mb-3">Or continue with an existing SiteSathi site</p>
+              <p className="text-xs text-muted text-center mb-3">Continue where you left off</p>
               <div className="space-y-2">
                 {existingSites.map((site, i) => (
-                  <button key={i} onClick={onStart} className="w-full bg-white rounded-2xl p-4 shadow-sm text-left flex items-center gap-3">
+                  <button key={site.id || i} onClick={() => handleResumeSite(site)}
+                    className="w-full bg-white rounded-2xl p-4 shadow-sm text-left flex items-center gap-3 active:scale-[0.98] transition-transform hover:shadow-md">
                     <span className="text-2xl">🏗️</span>
-                    <div>
-                      <p className="text-sm font-medium text-ink">{site.name}</p>
-                      <p className="text-xs text-muted">{site.floors?.length || 0} floors · Last active {site.lastActive || 'recently'}</p>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-ink truncate">{site.name}</p>
+                      <p className="text-xs text-muted">
+                        {site.floors?.length ? `${site.floors.length} floors · ` : ''}Last active {timeAgo(site.lastActive)}
+                      </p>
+                      {site.details?.address && (
+                        <p className="text-xs text-muted truncate mt-0.5">📍 {site.details.address}</p>
+                      )}
                     </div>
+                    <span className="text-muted text-sm flex-shrink-0">›</span>
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+
+          {onDemo && (
+            <div className="mt-8 max-w-sm mx-auto">
+              <button onClick={onDemo}
+                className="w-full py-3.5 rounded-2xl border-2 border-dashed border-gray-300 text-sm font-medium text-muted active:scale-[0.98] transition-transform">
+                Explore the demo site (your saved sites stay)
+              </button>
             </div>
           )}
         </div>

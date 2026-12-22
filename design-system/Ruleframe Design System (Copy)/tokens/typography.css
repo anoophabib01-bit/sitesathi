@@ -1,0 +1,38 @@
+:root{
+  /* families */
+  --font-ui:'Inter','Segoe UI',-apple-system,system-ui,sans-serif;
+  --font-mono:'JetBrains Mono','Consolas',monospace;
+  --font-display:'Inter','Segoe UI',system-ui,sans-serif;
+  --display-weight:800; /* @kind other */
+  --display-tracking:-0.01em; /* @kind other */
+  --font-rf-sans:'Archivo','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --font-rf-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Consolas,monospace;
+
+  /* app scale — exact px from source; dense desktop scale, 13px base */
+  --fs-micro:9px;      /* KPI labels, day-tile meta, lp-pill */
+  --fs-tag:10px;       /* section-title (legacy), ck tags */
+  --fs-tab:10.5px;     /* right-panel tabs */
+  --fs-caption:11px;   /* eyebrows, chips, hint-chips, system notes */
+  --fs-btn:11.5px;     /* header buttons, mini buttons */
+  --fs-small:12.5px;   /* stat labels, nav buttons, prose in rail */
+  --fs-body:13px;      /* base */
+  --fs-value:13.5px;   /* rail values (mono) */
+  --fs-lead:14px;      /* verdict line, logo */
+  --fs-kpi:15px;       /* KPI values, week key */
+  --fs-title:17px;     /* instrument + price, level */
+  --fs-display:20px;   /* bias display */
+  --fs-quad:22px;      /* quadrant number */
+
+  --lh-tight:1.1; /* @kind other */
+  --lh-snug:1.35; /* @kind other */
+  --lh-body:1.55; /* @kind other */
+  --tracking-eyebrow:1.1px;  /* uppercase card eyebrows */
+  --tracking-pill:.06em;
+
+  /* marketing scale (rem, 16px base) */
+  --rf-fs-label:.6875rem;--rf-fs-small:.8125rem;--rf-fs-body:1rem;--rf-fs-stand:1.0625rem;
+  --rf-fs-h3:1.375rem;
+  --rf-fs-h2:clamp(1.75rem,3vw,2.4rem); /* @kind font */
+  --rf-fs-h1:clamp(2.4rem,4.6vw,3.6rem); /* @kind font */
+  --rf-tracking-label:.17em;--rf-tracking-h1:-.038em;--rf-tracking-h2:-.032em;
+}
