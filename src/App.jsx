@@ -58,7 +58,10 @@ import {
   inviteMember,
   sendAttendanceWA, sendDeliveryWA, sendDailyReportWA,
   sendLabourBillWA, sendPaymentReceiptWA, sendApprovalWA,
+  getSites, getStock, getWorkerLedger, updateWorkerLedger,
+  getTeamMembers, getNotifications, markNotificationRead,
 } from './lib/supabase'
+import { toast } from './lib/toast'
 import {
   generateLabourBillPDF, generateSubcontractorBillPDF, generateWorkerReceiptPDF, downloadPDF
 } from './lib/pdf'
@@ -1067,13 +1070,44 @@ function DeliveryScreen({ onBack }) {
 // ═══════════════════════════════════════════════════════════
 //  STOCK TRACKING
 // ═══════════════════════════════════════════════════════════
-function StockScreen({ onBack }) {
-  const [stock, setStock] = useState([
-    { floor: 'Tower A · 5th floor', material: 'OPC 53 Cement', bags: 320, threshold: 50, unit: 'bags' },
-    { floor: 'Tower A · 6th floor', material: 'OPC 53 Cement', bags: 180, threshold: 50, unit: 'bags' },
-    { floor: 'Tower B · 4th floor', material: 'TMT 12mm Steel', bags: 12, threshold: 20, unit: 'tonnes' },
-    { floor: 'Tower B · 5th floor', material: 'Sand', bags: 8, threshold: 10, unit: 'cubic ft' },
-  ])
+const DEMO_STOCK = [
+  { floor: 'Tower A · 5th floor', material: 'OPC 53 Cement', bags: 320, threshold: 50, unit: 'bags' },
+  { floor: 'Tower A · 6th floor', material: 'OPC 53 Cement', bags: 180, threshold: 50, unit: 'bags' },
+  { floor: 'Tower B · 4th floor', material: 'TMT 12mm Steel', bags: 12, threshold: 20, unit: 'tonnes' },
+  { floor: 'Tower B · 5th floor', material: 'Sand', bags: 8, threshold: 10, unit: 'cubic ft' },
+]
+
+function StockScreen({ onBack, db = {} }) {
+  const [stock, setStock] = useState(DEMO_STOCK)
+  const [live, setLive] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    // Signed-in + a real Supabase site selected → show live stock, not demo
+    if (!db.dbAuthed || !db.siteId) return
+    let cancelled = false
+    setLoading(true)
+    setLoadError('')
+    getStock(db.siteId).then(rows => {
+      if (cancelled) return
+      setLive(true)
+      setStock(rows.map(r => ({
+        key: r.id,
+        floor: r.floors?.name || 'All floors',
+        material: r.materials?.name || 'Material',
+        bags: r.quantity ?? 0,
+        threshold: r.materials?.low_stock_threshold ?? 50,
+        unit: r.materials?.unit || 'units',
+      })))
+    }).catch(() => {
+      if (!cancelled) {
+        setLoadError('Could not load stock — check your connection')
+        toast('Could not load stock — check your connection', 'error')
+      }
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [db.dbAuthed, db.siteId])
 
   const lowStock = stock.filter(s => s.bags < s.threshold)
 
@@ -1084,21 +1118,43 @@ function StockScreen({ onBack }) {
           <button onClick={onBack} className="w-8 h-8 flex items-center justify-center rounded-full bg-cream"><span>←</span></button>
           <h2 className="text-lg font-bold text-ink">Stock</h2>
         </div>
-        <p className="text-xs text-muted ml-11">Lakeview Heights</p>
+        <p className="text-xs text-muted ml-11">{db.siteName || 'Lakeview Heights'}{live ? ' · live from database' : ''}</p>
       </div>
+
+      {loading && (
+        <div className="px-5 pt-5">
+          <p className="text-xs text-muted py-8 text-center">Loading stock…</p>
+        </div>
+      )}
+
+      {!loading && loadError && (
+        <div className="px-5 pt-5">
+          <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-center">
+            <p className="text-xs font-medium text-red-700">{loadError}</p>
+            <p className="text-[11px] text-red-500 mt-1">Showing saved data instead</p>
+          </div>
+        </div>
+      )}
 
       {lowStock.length > 0 && (
         <div className="mx-5 mt-4 bg-yellow-50 border border-yellow-200 rounded-2xl p-3">
           <p className="text-xs font-medium text-yellow-800">⚠️ Low stock alert:</p>
           {lowStock.map(s => (
-            <p key={s.floor} className="text-xs text-yellow-700 mt-1">• {s.floor} — {s.material}: only {s.bags} {s.unit} left (threshold: {s.threshold})</p>
+            <p key={s.floor + s.material} className="text-xs text-yellow-700 mt-1">• {s.floor} — {s.material}: only {s.bags} {s.unit} left (threshold: {s.threshold})</p>
           ))}
         </div>
       )}
 
       <div className="px-5 pt-5 space-y-3">
+        {!loading && live && stock.length === 0 && (
+          <div className="bg-white rounded-2xl p-6 text-center shadow-sm">
+            <div className="text-3xl mb-2">📦</div>
+            <p className="text-sm font-medium text-ink">No stock records yet</p>
+            <p className="text-xs text-muted mt-1">Log a delivery to start tracking stock for this site</p>
+          </div>
+        )}
         {stock.map((s, i) => (
-          <div key={i} className="bg-white rounded-2xl p-4 shadow-sm">
+          <div key={s.key || i} className="bg-white rounded-2xl p-4 shadow-sm">
             <div className="flex items-center justify-between mb-2">
               <div>
                 <p className="text-sm font-semibold text-ink">{s.floor}</p>
@@ -1295,31 +1351,63 @@ function BillsScreen({ onBack }) {
 // ═══════════════════════════════════════════════════════════
 //  WORKER LEDGER
 // ═══════════════════════════════════════════════════════════
-function WorkersScreen({ onBack }) {
-  const [ledger, setLedger] = useState([
-    { worker_name: 'Ravi Kumar', worker_type: 'Supervisor', month: 'November 2025', total_days: 18, total_amount: 14400, paid_amount: 14400, pending_amount: 0 },
-    { worker_name: 'Rajesh', worker_type: 'Mason', month: 'November 2025', total_days: 16, total_amount: 11200, paid_amount: 9800, pending_amount: 1400 },
-    { worker_name: 'Sunil', worker_type: 'Helper', month: 'November 2025', total_days: 18, total_amount: 7200, paid_amount: 5600, pending_amount: 1600 },
-    { worker_name: 'Venkat', worker_type: 'Carpenter', month: 'November 2025', total_days: 12, total_amount: 7200, paid_amount: 0, pending_amount: 7200 },
-  ])
+const DEMO_LEDGER = [
+  { worker_name: 'Ravi Kumar', worker_type: 'Supervisor', month: 'November 2025', total_days: 18, total_amount: 14400, paid_amount: 14400, pending_amount: 0 },
+  { worker_name: 'Rajesh', worker_type: 'Mason', month: 'November 2025', total_days: 16, total_amount: 11200, paid_amount: 9800, pending_amount: 1400 },
+  { worker_name: 'Sunil', worker_type: 'Helper', month: 'November 2025', total_days: 18, total_amount: 7200, paid_amount: 5600, pending_amount: 1600 },
+  { worker_name: 'Venkat', worker_type: 'Carpenter', month: 'November 2025', total_days: 12, total_amount: 7200, paid_amount: 0, pending_amount: 7200 },
+]
 
+function WorkersScreen({ onBack, db = {} }) {
+  const [ledger, setLedger] = useState(DEMO_LEDGER)
+  const [live, setLive] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [paying, setPaying] = useState(false)
-  const [selected, setSelected] = useState(null)
+
+  useEffect(() => {
+    // Signed-in + a real Supabase site selected → show the live ledger
+    if (!db.dbAuthed || !db.siteId) return
+    let cancelled = false
+    setLoading(true)
+    getWorkerLedger(db.siteId).then(rows => {
+      if (cancelled) return
+      setLive(true)
+      setLedger(rows.map(r => ({
+        key: r.id,
+        worker_name: r.worker_name,
+        worker_type: r.worker_type || 'Worker',
+        month: r.month || 'This month',
+        total_days: r.total_days ?? 0,
+        total_amount: r.total_amount ?? 0,
+        paid_amount: r.paid_amount ?? 0,
+        pending_amount: r.pending_amount ?? 0,
+      })))
+    }).catch(() => {
+      if (!cancelled) toast('Could not load worker ledger', 'error')
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [db.dbAuthed, db.siteId])
 
   const handlePay = async (worker) => {
     setPaying(true)
-    await sendPaymentReceiptWA('+919876543210', {
-      worker_name: worker.worker_name,
-      amount: worker.pending_amount,
-      utr: `UTR-${Date.now().toString(36).toUpperCase()}`,
-      paid_at: new Date().toLocaleDateString('en-IN'),
-    })
-
-    const doc = generateWorkerReceiptPDF(worker)
-    downloadPDF(doc, `payment-${worker.worker_name}-${Date.now()}.pdf`)
-
-    setLedger(l => l.map(w => w.worker_name === worker.worker_name ? { ...w, paid_amount: w.total_amount, pending_amount: 0 } : w))
-    setSelected(null)
+    try {
+      // Persist the payment on the live ledger so it survives refresh; demo mode updates locally
+      if (live) {
+        await updateWorkerLedger(db.siteId, worker.worker_name, { paidAmount: worker.total_amount })
+      }
+      setLedger(l => l.map(w => w.worker_name === worker.worker_name ? { ...w, paid_amount: w.total_amount, pending_amount: 0 } : w))
+      await sendPaymentReceiptWA('+919876543210', {
+        worker_name: worker.worker_name,
+        amount: worker.pending_amount,
+        utr: `UTR-${Date.now().toString(36).toUpperCase()}`,
+        paid_at: new Date().toLocaleDateString('en-IN'),
+      })
+      const doc = generateWorkerReceiptPDF(worker)
+      downloadPDF(doc, `payment-${worker.worker_name}-${Date.now()}.pdf`)
+      toast(`Paid ₹${worker.pending_amount.toLocaleString()} to ${worker.worker_name}`)
+    } catch (e) {
+      toast(e.message || 'Payment could not be saved', 'error')
+    }
     setPaying(false)
   }
 
@@ -1350,8 +1438,20 @@ function WorkersScreen({ onBack }) {
       </div>
 
       <div className="px-5 pt-5 space-y-3">
-        {ledger.map(w => (
-          <div key={w.worker_name} className="bg-white rounded-2xl p-4 shadow-sm">
+        {loading && (
+          <div className="text-center py-10">
+            <div className="w-8 h-8 mx-auto border-2 border-[#111827] border-t-transparent rounded-full animate-spin mb-3"></div>
+            <p className="text-xs text-muted">Loading worker ledger…</p>
+          </div>
+        )}
+        {!loading && ledger.length === 0 && (
+          <div className="text-center py-10">
+            <span className="text-4xl block mb-2">🧾</span>
+            <p className="text-sm text-muted">No worker entries yet.<br />Add days and amounts to start the ledger.</p>
+          </div>
+        )}
+        {!loading && ledger.map(w => (
+          <div key={w.key || w.worker_name} className="bg-white rounded-2xl p-4 shadow-sm">
             <div className="flex items-start justify-between mb-2">
               <div>
                 <p className="text-sm font-semibold text-ink">{w.worker_name}</p>
@@ -1487,22 +1587,57 @@ function SubcontractScreen({ onBack }) {
 // ═══════════════════════════════════════════════════════════
 //  TEAM MANAGEMENT
 // ═══════════════════════════════════════════════════════════
-function TeamScreen({ onBack, orgId }) {
-  const [members, setMembers] = useState([
-    { id: 1, name: 'Suresh', role: 'owner', phone: '+919876543210', joined_at: '2025-01-15', is_active: true },
-    { id: 2, name: 'Ravi Kumar', role: 'supervisor', phone: '+919876544321', joined_at: '2025-06-20', is_active: true },
-    { id: 3, name: 'Manjunath', role: 'storekeeper', phone: '+919876545432', joined_at: '2025-06-20', is_active: true },
-    { id: 4, name: 'Ramesh', role: 'contractor', phone: '+919876546543', joined_at: '2025-08-01', is_active: true },
-  ])
+const DEMO_MEMBERS = [
+  { id: 1, name: 'Suresh', role: 'owner', phone: '+919876543210', joined_at: '2025-01-15', is_active: true },
+  { id: 2, name: 'Ravi Kumar', role: 'supervisor', phone: '+919876544321', joined_at: '2025-06-20', is_active: true },
+  { id: 3, name: 'Manjunath', role: 'storekeeper', phone: '+919876545432', joined_at: '2025-06-20', is_active: true },
+  { id: 4, name: 'Ramesh', role: 'contractor', phone: '+919876546543', joined_at: '2025-08-01', is_active: true },
+]
+
+function TeamScreen({ onBack, orgId, db = {} }) {
+  const [members, setMembers] = useState(DEMO_MEMBERS)
+  const [live, setLive] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [inviting, setInviting] = useState(false)
   const [showInvite, setShowInvite] = useState(false)
   const [inviteForm, setInviteForm] = useState({ phone: '', role: 'supervisor' })
 
+  useEffect(() => {
+    // Signed-in with a Supabase org → show the live team
+    if (!db.dbAuthed || !db.orgId) return
+    let cancelled = false
+    setLoading(true)
+    getTeamMembers(db.orgId).then(rows => {
+      if (cancelled) return
+      setLive(true)
+      setMembers(rows.map(r => ({
+        id: r.id,
+        name: r.phone || r.email || 'Invited',
+        role: r.role,
+        phone: r.phone || r.email,
+        is_active: !!r.user_id,
+      })))
+    }).catch(() => {
+      if (!cancelled) toast('Could not load team members', 'error')
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [db.dbAuthed, db.orgId])
+
   const handleInvite = async () => {
     if (!inviteForm.phone) return
-    await inviteMember(orgId, null, inviteForm.phone, inviteForm.role, 'site-1')
-    setMembers(m => [...m, { id: Date.now(), name: inviteForm.phone, role: inviteForm.role, phone: inviteForm.phone, invited_at: new Date().toISOString(), is_active: false }])
-    setInviteForm({ phone: '', role: 'supervisor' })
-    setShowInvite(false)
+    setInviting(true)
+    try {
+      // Live mode invites into the real org; demo mode keeps the old behaviour
+      const targetOrg = live ? db.orgId : orgId
+      await inviteMember(targetOrg, null, inviteForm.phone, inviteForm.role, live ? null : 'site-1')
+      setMembers(m => [...m, { id: Date.now(), name: inviteForm.phone, role: inviteForm.role, phone: inviteForm.phone, invited_at: new Date().toISOString(), is_active: false }])
+      toast(`Invited ${inviteForm.phone} as ${inviteForm.role}`)
+      setInviteForm({ phone: '', role: 'supervisor' })
+      setShowInvite(false)
+    } catch (e) {
+      toast(e.message || 'Could not send invite', 'error')
+    }
+    setInviting(false)
   }
 
   return (
@@ -1516,7 +1651,13 @@ function TeamScreen({ onBack, orgId }) {
       </div>
 
       <div className="px-5 pt-5 space-y-3">
-        {members.map(member => (
+        {loading && (
+          <div className="text-center py-10">
+            <div className="w-8 h-8 mx-auto border-2 border-[#111827] border-t-transparent rounded-full animate-spin mb-3"></div>
+            <p className="text-xs text-muted">Loading team…</p>
+          </div>
+        )}
+        {!loading && members.map(member => (
           <div key={member.id} className="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3">
             <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm" style={{ backgroundColor: TERRACOTTA }}>
               {member.name[0]}
@@ -1547,7 +1688,7 @@ function TeamScreen({ onBack, orgId }) {
               <option value="owner">Owner</option>
             </select>
             <div className="flex gap-2">
-              <button onClick={handleInvite} className="flex-1 py-3 rounded-2xl text-white text-sm font-medium" style={{ backgroundColor: TERRACOTTA }}>Send invite</button>
+              <button onClick={handleInvite} disabled={inviting} className="flex-1 py-3 rounded-2xl text-white text-sm font-medium disabled:opacity-50" style={{ backgroundColor: TERRACOTTA }}>{inviting ? 'Sending…' : 'Send invite'}</button>
               <button onClick={() => setShowInvite(false)} className="flex-1 py-3 rounded-2xl border border-gray-200 bg-white text-sm text-ink">Cancel</button>
             </div>
           </div>
@@ -1564,17 +1705,49 @@ function TeamScreen({ onBack, orgId }) {
 // ═══════════════════════════════════════════════════════════
 //  NOTIFICATIONS
 // ═══════════════════════════════════════════════════════════
-function NotificationsScreen({ onBack }) {
-  const [notifs, setNotifs] = useState([
-    { id: 1, type: 'approval', title: 'Material approval needed', message: 'TMT 12mm Steel — 15 tonnes requested for Tower B', time: '2 min ago', read: false },
-    { id: 2, type: 'shortage', title: 'Delivery shortage alert', message: '4 bags short on OPC 53 Cement delivery', time: '1 hour ago', read: false },
-    { id: 3, type: 'bill', title: 'Weekly bills ready', message: '4 labour bills generated for Nov 24-30', time: '3 hours ago', read: true },
-    { id: 4, type: 'reminder', title: 'Daily report pending', message: 'Ravi hasn\'t sent today\'s report yet', time: '5 hours ago', read: true },
-  ])
+const DEMO_NOTIFS = [
+  { id: 1, type: 'approval', title: 'Material approval needed', message: 'TMT 12mm Steel — 15 tonnes requested for Tower B', time: '2 min ago', read: false },
+  { id: 2, type: 'shortage', title: 'Delivery shortage alert', message: '4 bags short on OPC 53 Cement delivery', time: '1 hour ago', read: false },
+  { id: 3, type: 'bill', title: 'Weekly bills ready', message: '4 labour bills generated for Nov 24-30', time: '3 hours ago', read: true },
+  { id: 4, type: 'reminder', title: 'Daily report pending', message: 'Ravi hasn\'t sent today\'s report yet', time: '5 hours ago', read: true },
+]
+
+function NotificationsScreen({ onBack, db = {} }) {
+  const [notifs, setNotifs] = useState(DEMO_NOTIFS)
+  const [loading, setLoading] = useState(false)
+  const liveRows = useRef(null) // live DB rows while on this screen
 
   useEffect(() => {
-    setNotifs(n => n.map(x => ({ ...x, read: true })))
-  }, [])
+    if (!db.dbAuthed) {
+      // Demo mode: mark all read locally as before
+      setNotifs(n => n.map(x => ({ ...x, read: true })))
+      liveRows.current = null
+      return
+    }
+    // Signed in → pull the org's real notifications; marking read persists only on leave
+    let cancelled = false
+    setLoading(true)
+    getNotifications().then(rows => {
+      if (cancelled) return
+      liveRows.current = rows
+      setNotifs(rows.map(r => ({
+        id: r.id,
+        type: r.type,
+        title: r.title,
+        message: r.message,
+        time: timeAgo(r.created_at),
+        read: !!r.read,
+      })))
+    }).catch(() => {
+      if (!cancelled) toast('Could not load notifications', 'error')
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => {
+      cancelled = true
+      // Leaving the screen marks anything we saw as read in the DB
+      ;(liveRows.current || []).filter(r => !r.read).forEach(r => markNotificationRead(r.id).catch(() => {}))
+      liveRows.current = null
+    }
+  }, [db.dbAuthed])
 
   const icons = { approval: '🔔', shortage: '⚠️', bill: '🧾', reminder: '⏰', system: 'ℹ️' }
 
@@ -1588,7 +1761,13 @@ function NotificationsScreen({ onBack }) {
       </div>
 
       <div className="px-5 pt-5 space-y-2">
-        {notifs.map(n => (
+        {loading && (
+          <div className="text-center py-10">
+            <div className="w-8 h-8 mx-auto border-2 border-[#111827] border-t-transparent rounded-full animate-spin mb-3"></div>
+            <p className="text-xs text-muted">Loading notifications…</p>
+          </div>
+        )}
+        {!loading && notifs.map(n => (
           <div key={n.id} className={`bg-white rounded-2xl p-4 shadow-sm ${!n.read ? 'border-l-4 border-terracotta' : ''}`}>
             <div className="flex items-start gap-3">
               <span className="text-xl flex-shrink-0">{icons[n.type] || '📢'}</span>
@@ -1600,7 +1779,7 @@ function NotificationsScreen({ onBack }) {
             </div>
           </div>
         ))}
-        {notifs.length === 0 && (
+        {!loading && notifs.length === 0 && (
           <div className="text-center py-10">
             <span className="text-4xl block mb-2">✅</span>
             <p className="text-sm text-muted">All caught up!</p>
@@ -2167,6 +2346,9 @@ function App() {
   const [savedSites, setSavedSites] = useState(() => loadSites())
   const [authUser, setAuthUser] = useState(null)
   const [authReady, setAuthReady] = useState(false)
+  // Live DB identifiers (Supabase UUIDs) threaded into screens so they can
+  // query real data. dbAuthed=false → screens stay on their demo data.
+  const [db, setDb] = useState({ orgId: null, siteId: null, siteName: null, dbAuthed: false })
   const { isDark, toggle } = useDarkMode()
   const { lang, changeLanguage } = useTranslation()
 
@@ -2182,13 +2364,40 @@ function App() {
     }
   }
 
-  // Shared sign-in handler: grab the fresh session, load the real role, then
-  // land on the requested screen.
+  // Resolve the Supabase DB identifiers (real org_id + active site_id) for
+  // the signed-in user, and match the active local registry site to a DB site
+  // by name so screens can query real data.
+  const loadDb = async (activeLocalSiteId) => {
+    try {
+      const org = await getCurrentOrg()
+      if (!org) {
+        setDb({ orgId: null, siteId: null, siteName: null, dbAuthed: false })
+        return
+      }
+      const sites = await getSites()
+      const active = loadSites().find(s => s.id === activeLocalSiteId)
+      const target = sites.find(s => s.name === active?.name) || sites[0]
+      setDb({
+        orgId: org.org_id,
+        siteId: target?.id || null,
+        siteName: target?.name || null,
+        dbAuthed: true,
+      })
+    } catch {
+      setDb({ orgId: null, siteId: null, siteName: null, dbAuthed: false })
+    }
+  }
+
+  // Shared sign-in handler: grab the fresh session, load the real role + db,
+  // then land on the requested screen.
   const handleAuthSignedIn = async (next = 'dashboard') => {
     const res = await restoreSession()
     const user = res && !res.restored ? res : null
     setAuthUser(user)
-    if (user) setUserRole(await resolveRole())
+    if (user) {
+      setUserRole(await resolveRole())
+      loadDb(orgId)
+    }
     setScreen(next)
   }
 
@@ -2198,7 +2407,10 @@ function App() {
     restoreSession().then(async (res) => {
       const user = res && !res.restored ? res : null
       setAuthUser(user)
-      if (user) setUserRole(await resolveRole())
+      if (user) {
+        setUserRole(await resolveRole())
+        loadDb(null)
+      }
       setAuthReady(true)
     })
   }, [])
@@ -2246,6 +2458,7 @@ function App() {
           // Open a previously saved site directly
           touchSite(result.siteId)
           setOrgId(result.siteId)
+          loadDb(result.siteId)
           setScreen('dashboard')
         } else if (result.mode === 'existing') {
           setScreen('site_import')
@@ -2253,6 +2466,7 @@ function App() {
           // New site — persist it so it shows up on next launch
           const id = saveSite({ name: result.siteName, floors: result.floors, mode: 'new' })
           setOrgId(id)
+          loadDb(id)
           setScreen('dashboard')
         }
       }} />
@@ -2296,6 +2510,7 @@ function App() {
           onSwitchSite={(siteId) => {
             touchSite(siteId)
             setOrgId(siteId)
+            loadDb(siteId)
             setScreen('dashboard')
           }}
           activeOrgId={orgId}
@@ -2304,13 +2519,13 @@ function App() {
       {allowedScreens.includes('attendance') && screen === 'attendance' && <AttendanceScreen onBack={backTo} />}
       {allowedScreens.includes('materials') && screen === 'materials' && <MaterialsScreen onBack={backTo} />}
       {allowedScreens.includes('delivery') && screen === 'delivery' && <DeliveryScreen onBack={backTo} />}
-      {allowedScreens.includes('stock') && screen === 'stock' && <StockScreen onBack={backTo} />}
+      {allowedScreens.includes('stock') && screen === 'stock' && <StockScreen onBack={backTo} db={db} />}
       {allowedScreens.includes('reports') && screen === 'reports' && <ReportsScreen onBack={backTo} navigate={navigate} />}
       {allowedScreens.includes('bills') && screen === 'bills' && <BillsScreen onBack={backTo} />}
-      {allowedScreens.includes('workers') && screen === 'workers' && <WorkersScreen onBack={backTo} />}
+      {allowedScreens.includes('workers') && screen === 'workers' && <WorkersScreen onBack={backTo} db={db} />}
       {allowedScreens.includes('subcontract') && screen === 'subcontract' && <SubcontractScreen onBack={backTo} />}
-      {allowedScreens.includes('team') && screen === 'team' && <TeamScreen onBack={backTo} orgId={orgId} />}
-      {allowedScreens.includes('notifications') && screen === 'notifications' && <NotificationsScreen onBack={backTo} />}
+      {allowedScreens.includes('team') && screen === 'team' && <TeamScreen onBack={backTo} orgId={orgId} db={db} />}
+      {allowedScreens.includes('notifications') && screen === 'notifications' && <NotificationsScreen onBack={backTo} db={db} />}
       {allowedScreens.includes('admin') && screen === 'admin' && <AdminScreen onBack={backTo} />}
       {screen === 'whatsapp' && <WhatsAppSettings onBack={backTo} />}
       {screen === 'whatsapp_thread' && <WhatsAppThreadScreen onBack={backTo} />}
@@ -2347,6 +2562,7 @@ function App() {
             const { signOut: doSignOut } = await import('./lib/supabase')
             await doSignOut()
             setAuthUser(null)
+            setDb({ orgId: null, siteId: null, siteName: null, dbAuthed: false })
             setScreen('onboarding')
           }}
         />

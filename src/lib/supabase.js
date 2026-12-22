@@ -666,6 +666,38 @@ export async function getWorkerLedger(siteId) {
   return data || []
 }
 
+// Mark a worker's pending balance as paid. Locates the ledger row by the
+// worker's name + latest month (the ledger is keyed per worker/month).
+export async function updateWorkerLedger(siteId, workerName, { paidAmount = 0 } = {}) {
+  const user = await getCurrentUser()
+  const { data: member } = await supabase
+    .from('team_members')
+    .select('org_id')
+    .eq('user_id', user?.id)
+    .single()
+
+  // Latest month for this worker
+  const { data: latest } = await supabase
+    .from('worker_ledger')
+    .select('id')
+    .eq('org_id', member.org_id)
+    .eq('site_id', siteId)
+    .eq('worker_name', workerName)
+    .order('month', { ascending: false })
+    .limit(1)
+
+  if (!latest?.length) return null
+
+  const { data, error } = await supabase
+    .from('worker_ledger')
+    .update({ paid_amount: paidAmount, updated_at: new Date().toISOString() })
+    .eq('id', latest[0].id)
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
 // ── Subcontractor bills ────────────────────────────────────
 export async function createSubcontractorBill(bill) {
   const user = await getCurrentUser()
