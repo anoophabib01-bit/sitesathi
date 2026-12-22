@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useDarkMode } from './hooks/useDarkMode'
 import { useTranslation } from './hooks/useTranslations'
 import { loadSites, saveSite, touchSite, timeAgo } from './lib/siteRegistry'
-import { getSessionUser, restoreSession } from './lib/supabase'
+import { restoreSession, getCurrentOrg } from './lib/supabase'
 import AuthScreen from './components/AuthScreen'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import VoiceInput from './components/VoiceInput'
@@ -2170,11 +2170,35 @@ function App() {
   const { isDark, toggle } = useDarkMode()
   const { lang, changeLanguage } = useTranslation()
 
+  // Derive the current user's role from their team_members record.
+  // Falls back to 'owner' when the user has no org membership yet
+  // (e.g. just signed up, hasn't created/joined an org).
+  const resolveRole = async () => {
+    try {
+      const org = await getCurrentOrg()
+      return org?.role || 'owner'
+    } catch {
+      return 'owner'
+    }
+  }
+
+  // Shared sign-in handler: grab the fresh session, load the real role, then
+  // land on the requested screen.
+  const handleAuthSignedIn = async (next = 'dashboard') => {
+    const res = await restoreSession()
+    const user = res && !res.restored ? res : null
+    setAuthUser(user)
+    if (user) setUserRole(await resolveRole())
+    setScreen(next)
+  }
+
   // On first mount, try to restore a Supabase auth session (email or phone).
-  // The app stays usable (demo mode) even when there's no live session.
+  // Resolve the real role from the DB (team_members) instead of assuming 'owner'.
   useEffect(() => {
-    restoreSession().then((res) => {
-      setAuthUser(res && !res.restored ? res : null)
+    restoreSession().then(async (res) => {
+      const user = res && !res.restored ? res : null
+      setAuthUser(user)
+      if (user) setUserRole(await resolveRole())
       setAuthReady(true)
     })
   }, [])
@@ -2194,28 +2218,30 @@ function App() {
   if (screen === 'auth') {
     return <AuthScreen
       onBack={() => setScreen('onboarding')}
-      onSignedIn={() => {
-        // Re-read the freshly-restored session
-        restoreSession().then(res => setAuthUser(res && !res.restored ? res : null))
-        setScreen('dashboard')
-      }}
+      onSignedIn={() => handleAuthSignedIn('onboarding')}
     />
   }
 
-  // Onboarding
+  // Onboarding — now the post-sign-in hub (or the demo entry point).
+  // "Explore the demo" : view a pre-loaded demo dashboard without touching
+  // the user's saved sites — marketing-friendly, non-destructive
   if (screen === 'onboarding') {
-    // "Explore the demo" : view a pre-loaded demo dashboard without touching
-    // the user's saved sites — marketing-friendly, non-destructive
     const handleDemo = () => {
       setOrgId('demo')
       setScreen('dashboard')
     }
     return <SiteOnboarding
       onBack={() => setScreen('landing')}
+      onAuth={authUser ? null : () => setScreen('auth')}
       onDemo={handleDemo}
       existingSites={savedSites}
       onStart={(result) => {
         if (!result) return
+        // Hard gate: a real site requires a signed-in user (not demo).
+        if (!authUser) {
+          setScreen('auth')
+          return
+        }
         if (result.mode === 'resume') {
           // Open a previously saved site directly
           touchSite(result.siteId)

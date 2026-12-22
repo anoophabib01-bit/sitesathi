@@ -4,7 +4,7 @@ import { timeAgo } from '../lib/siteRegistry'
 const TERRACOTTA = '#C85A3E'
 const WHATSAPP_GREEN = '#25D366'
 
-export default function SiteOnboarding({ onStart, existingSites = [], onBack = null, onDemo = null }) {
+export default function SiteOnboarding({ onStart, existingSites = [], onBack = null, onDemo = null, onAuth = null }) {
   const [choice, setChoice] = useState(null) // 'new' | 'existing'
   const [siteName, setSiteName] = useState('')
   const [floors, setFloors] = useState(['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'])
@@ -52,6 +52,17 @@ export default function SiteOnboarding({ onStart, existingSites = [], onBack = n
         </div>
 
         <div className="px-5 pt-8 pb-8 flex-1">
+          {onAuth && (
+            <div className="max-w-sm mx-auto mb-6">
+              <button onClick={onAuth}
+                className="w-full py-4 rounded-2xl text-white text-sm font-semibold shadow-lg active:scale-[0.98] transition-transform"
+                style={{ backgroundColor: TERRACOTTA }}>
+                Sign in to manage your sites
+              </button>
+              <p className="text-[11px] text-muted text-center mt-2">Real data requires a sign-in. Or browse without one below.</p>
+            </div>
+          )}
+
           <p className="text-base font-semibold text-ink text-center mb-1">Are you starting a new project or continuing an existing one?</p>
           <p className="text-xs text-muted text-center mb-6">We'll help you set up in seconds</p>
 
