@@ -35,6 +35,9 @@ ios/
 *.backup
 *.bak
 
+# Play Store signing key (SECRET — never commit; keep it in a safe place)
+play-upload-keystore.jks
+
 # Local JDK toolchain downloads / extracted dirs
 jdk17.zip
 jdk17.msi
@@ -46,3 +49,6 @@ jdk17.zip
 jdk17.msi
 jdk17-extracted/
 jdk-17-backup/
+
+# Supabase CLI local state (project ref, versions — transient)
+supabase/.temp/

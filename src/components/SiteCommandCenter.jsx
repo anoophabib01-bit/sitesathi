@@ -5,6 +5,8 @@
 
 import { useState, useMemo, useCallback } from 'react'
 import { useSiteStore, useBudget, useNotifications, useSiteContext, useAttendance, useDeliveries, useMaterials, useBOQ } from '../lib/siteStore'
+import { useLiveSite } from '../hooks/useLiveSite'
+import LivePulse from './LivePulse'
 
 const TERRACOTTA = '#C85A3E'
 const WHATSAPP_GREEN = '#25D366'
@@ -261,10 +263,14 @@ function BudgetOverview() {
 
 // ── Main Component ──────────────────────────────────────────
 
-export default function SiteCommandCenter({ onNavigate }) {
+export default function SiteCommandCenter({ onNavigate, db }) {
   const { state, dispatch } = useSiteStore()
   const { unreadCount, markRead, dismiss } = useNotifications()
   const { notifications } = useNotifications()
+
+  // ── Live site: realtime field events + local echo ──
+  const liveOrgId = db?.orgId || 'demo'
+  const { events, live } = useLiveSite(liveOrgId)
 
   const [expandedSite, setExpandedSite] = useState(null)
   const [showAllActions, setShowAllActions] = useState(false)
@@ -302,7 +308,7 @@ export default function SiteCommandCenter({ onNavigate }) {
   }
 
   return (
-    <div className="min-h-screen bg-cream pb-20">
+    <div className="min-h-screen bg-cream pb-20 lg:pb-8">
       {/* ── Header ──────────────────────────────────────── */}
       <div className="sticky top-0 z-10 bg-cream/95 backdrop-blur-sm px-4 pt-4 pb-3">
         <div className="flex items-center justify-between">
@@ -340,9 +346,9 @@ export default function SiteCommandCenter({ onNavigate }) {
         </div>
       </div>
 
-      <div className="px-4 space-y-5 mt-1">
+      <div className="px-4 space-y-5 mt-1 lg:px-6 lg:grid lg:grid-cols-2 lg:gap-5 lg:space-y-0">
         {/* ── What Needs Your Attention ─────────────────── */}
-        <section>
+        <section className="lg:col-span-2">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <span className="text-base">🔔</span>
@@ -373,10 +379,20 @@ export default function SiteCommandCenter({ onNavigate }) {
           )}
         </section>
 
+        {/* ── Live Site: realtime field events ─────────── */}
+        <section className="lg:col-span-2">
+          <LivePulse
+            events={events}
+            live={live}
+            onOpenTarget={(target) => handleNavigate(target)}
+            onSimulate={() => handleNavigate('field_sim')}
+          />
+        </section>
+
         {/* ── Site Cards ────────────────────────────────── */}
         <section>
           <h2 className="text-sm font-bold text-ink mb-3">Your Sites</h2>
-          <div className="space-y-3">
+          <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
             {SITES.map(site => (
               <SiteCard
                 key={site.id}
@@ -390,13 +406,13 @@ export default function SiteCommandCenter({ onNavigate }) {
         </section>
 
         {/* ── Budget Overview ───────────────────────────── */}
-        <section>
+        <section className="lg:col-span-2">
           <BudgetOverview />
         </section>
       </div>
 
-      {/* ── Bottom Navigation ──────────────────────────── */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 shadow-lg z-20">
+      {/* ── Bottom Navigation (phone/tablet — the desk uses the side nav) ── */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 shadow-lg z-20">
         <div className="max-w-lg mx-auto flex items-center justify-around px-2 py-1.5">
           <NavBtn icon={<HomeIcon />} label="Home" active={state.currentScreen === 'dashboard'} onClick={() => handleNavigate('dashboard')} />
           <NavBtn icon={<SitesIcon />} label="Sites" active={state.currentScreen === 'sites'} onClick={() => handleNavigate('sites')} />

@@ -1,4 +1,4 @@
--- Kaamsathi Multi-Tenant SaaS Schema
+-- SiteSathi Multi-Tenant SaaS Schema
 -- Supabase SQL Editor
 
 -- 1. Plans (subscription tiers)

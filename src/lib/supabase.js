@@ -32,11 +32,13 @@ export async function getCurrentUser() {
 export async function getCurrentOrg() {
   const user = await getCurrentUser()
   if (!user) return null
+  // maybeSingle: a first-run user has zero memberships (and maybeSingle
+  // keeps this stable if a user is invited to several orgs)
   const { data } = await supabase
     .from('team_members')
-    .select('org_id, role')
+    .select('id, org_id, role')
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
   return data
 }
 
@@ -119,11 +121,14 @@ export async function createOrg(name, phone, category = 'construction') {
   const { data: plan } = await supabase
     .from('plans')
     .select('id')
-    .eq('name', 'free')
+    .eq('name', 'Free')
     .single()
+
+  const slug = `${(name || 'org').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'org'}-${Math.random().toString(36).slice(2, 8)}`
 
   const { data, error } = await supabase.from('organizations').insert({
     name,
+    slug,
     phone,
     category,
     plan_id: plan?.id,
@@ -146,6 +151,31 @@ export async function createOrg(name, phone, category = 'construction') {
   })
 
   return data
+}
+
+// Return the user's org membership, creating one on first run.
+// Shape: { org_id, role } — same as getCurrentOrg().
+// Creation goes through the create_org_for_user() RPC (SECURITY DEFINER),
+// because RLS cannot let a user insert their own first team_members row.
+// Falls back to createOrg() when the migration hasn't been applied yet —
+// that still creates the org, so progress is made even pre-migration.
+export async function ensureOrg() {
+  const user = await getCurrentUser()
+  if (!user) return null
+  const existing = await getCurrentOrg()
+  if (existing) return { org_id: existing.org_id, role: existing.role, memberId: existing.id || null }
+  const name = user.user_metadata?.full_name || 'My Site'
+  const phone = user.phone || user.email || user.id
+  const { data, error } = await supabase.rpc('create_org_for_user', {
+    p_name: name,
+    p_phone: phone,
+  })
+  if (error && !/does not exist/i.test(error.message)) throw error
+  const row = Array.isArray(data) ? data[0] : data
+  if (row?.org_id) return { org_id: row.org_id, role: row.role || 'owner', memberId: row.member_id || null }
+  // RPC not deployed yet → legacy path (org created; membership still pending)
+  const org = await createOrg(name, phone)
+  return { org_id: org.id, role: 'owner', memberId: null }
 }
 
 export async function getOrgDetails(orgId) {
@@ -338,6 +368,21 @@ export async function createMaterial(orgId, name, unit, category, lowStockThresh
   return data
 }
 
+// Find the org's material row for a name (case-insensitive), creating it on
+// miss so requests can always reference a real material_id.
+export async function resolveMaterial(orgId, name, unit = 'bags', category = null) {
+  const wanted = (name || '').trim().toLowerCase()
+  if (!wanted) throw new Error('Material name required')
+  const { data } = await supabase
+    .from('materials')
+    .select('id')
+    .eq('org_id', orgId)
+    .ilike('name', wanted)
+    .limit(1)
+  if (data?.length) return { id: data[0].id }
+  return createMaterial(orgId, wanted, unit, category)
+}
+
 // ── Material requests ──────────────────────────────────────
 export async function submitMaterialRequest(req) {
   const user = await getCurrentUser()
@@ -371,7 +416,7 @@ export async function getMaterialRequests(siteId) {
 
   const { data } = await supabase
     .from('material_requests')
-    .select('*, materials(name, unit)')
+    .select('*, materials(name, unit), requested_by(name, phone), approved_by(name, phone)')
     .eq('org_id', member.org_id)
     .eq('site_id', siteId)
     .order('created_at', { ascending: false })

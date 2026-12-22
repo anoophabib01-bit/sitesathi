@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useDarkMode } from './hooks/useDarkMode'
 import { useTranslation } from './hooks/useTranslations'
 import { loadSites, saveSite, touchSite, timeAgo } from './lib/siteRegistry'
-import { restoreSession, getCurrentOrg } from './lib/supabase'
+import { restoreSession, getCurrentOrg, ensureOrg } from './lib/supabase'
 import AuthScreen from './components/AuthScreen'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import VoiceInput from './components/VoiceInput'
@@ -46,11 +46,12 @@ import LinkedGantt from './components/LinkedGantt'
 import DrawingManager from './components/DrawingManager'
 import SubscriptionPlans from './components/SubscriptionPlans'
 import NRITracker from './components/NRITracker'
+import { DeskConsole, FieldColumn, isFieldScreen, isConsoleScreen } from './components/DeskConsole'
 import { useSiteStore } from './lib/siteStore'
 import { OfflineBanner } from './hooks/useOfflineMode'
 import {
   saveAttendance,
-  submitMaterialRequest, getMaterialRequests, approveMaterialRequest,
+  submitMaterialRequest, getMaterialRequests, approveMaterialRequest, resolveMaterial,
   submitDelivery, getDeliveries,
   submitDailyReport, getDailyReports,
   generateWeeklyBills,
@@ -60,6 +61,7 @@ import {
   sendLabourBillWA, sendPaymentReceiptWA, sendApprovalWA,
   getSites, getStock, getWorkerLedger, updateWorkerLedger,
   getTeamMembers, getNotifications, markNotificationRead,
+  getOrgDetails,
 } from './lib/supabase'
 import { toast } from './lib/toast'
 import {
@@ -711,27 +713,100 @@ const MATERIALS = [
   { id: 15, name: 'Emulsion Paint (1L)', category: 'paint', unit: 'ltr', brand: 'Asian Paints', grade: 'Premium', marketPrice: 320, inStock: 35 },
 ]
 
-function MaterialsScreen({ onBack }) {
+const DEMO_REQUESTS = [
+  { id: 1, material: 'OPC 53 Cement', qty: 200, needed: 'Fri 11 Dec', priority: 'urgent', status: 'approved', site: 'Tower B', poNumber: 'PO-2025-0042', requestedBy: 'Ravi Kumar', approvedBy: 'Suresh', floors: '5th Floor slab' },
+  { id: 2, material: 'TMT 12mm Steel', qty: 15, needed: 'Thu 10 Dec', priority: 'normal', status: 'pending', site: 'Tower B', poNumber: null, requestedBy: 'Ravi Kumar', approvedBy: null, floors: '5th Floor' },
+  { id: 3, material: 'River Sand', qty: 10, needed: 'Sat 12 Dec', priority: 'low', status: 'pending', site: 'Tower A', poNumber: null, requestedBy: 'Manjunath', approvedBy: null, floors: 'Foundation' },
+]
+
+function MaterialsScreen({ onBack, db = {} }) {
   const [tab, setTab] = useState('requests')
-  const [requests, setRequests] = useState([
-    { id: 1, material: 'OPC 53 Cement', qty: 200, needed: 'Fri 11 Dec', priority: 'urgent', status: 'approved', site: 'Tower B', poNumber: 'PO-2025-0042', requestedBy: 'Ravi Kumar', approvedBy: 'Suresh', floors: '5th Floor slab' },
-    { id: 2, material: 'TMT 12mm Steel', qty: 15, needed: 'Thu 10 Dec', priority: 'normal', status: 'pending', site: 'Tower B', poNumber: null, requestedBy: 'Ravi Kumar', approvedBy: null, floors: '5th Floor' },
-    { id: 3, material: 'River Sand', qty: 10, needed: 'Sat 12 Dec', priority: 'low', status: 'pending', site: 'Tower A', poNumber: null, requestedBy: 'Manjunath', approvedBy: null, floors: 'Foundation' },
-  ])
+  const [requests, setRequests] = useState(DEMO_REQUESTS)
+  const [live, setLive] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [showRequest, setShowRequest] = useState(false)
   const [reqForm, setReqForm] = useState({ material: '', qty: '', needed: '', priority: 'normal', floors: '' })
 
+  const mapRequest = r => ({
+    id: r.id,
+    material: r.materials?.name || 'Material',
+    qty: r.quantity ?? 0,
+    needed: r.needed_by ? new Date(r.needed_by + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : '—',
+    priority: r.priority || 'normal',
+    status: r.status || 'pending',
+    site: db.siteName || '',
+    poNumber: null,
+    requestedBy: r.requested_by?.name || r.requested_by?.phone || 'You',
+    approvedBy: r.approved_by?.name || null,
+    floors: r.notes || '—',
+  })
+
+  useEffect(() => {
+    // Signed-in + a real Supabase site selected → show the live requests
+    if (!db.dbAuthed || !db.siteId) return
+    let cancelled = false
+    setLoading(true)
+    getMaterialRequests(db.siteId).then(rows => {
+      if (cancelled) return
+      setLive(true)
+      setRequests(rows.map(mapRequest))
+    }).catch(() => {
+      if (!cancelled) toast('Could not load material requests', 'error')
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db.dbAuthed, db.siteId])
+
+  const refreshRequests = () => {
+    if (!live) return
+    getMaterialRequests(db.siteId)
+      .then(rows => setRequests(rows.map(mapRequest)))
+      .catch(() => toast('Could not refresh material requests', 'error'))
+  }
+
   const handleSubmit = async () => {
     if (!reqForm.material || !reqForm.qty) return
-    setRequests(r => [{ id: Date.now(), material: reqForm.material, qty: parseFloat(reqForm.qty) || 0, needed: reqForm.needed, priority: reqForm.priority, status: 'pending', poNumber: null, requestedBy: 'You', approvedBy: null, floors: reqForm.floors || '—' }, ...r])
-    setReqForm({ material: '', qty: '', needed: '', priority: 'normal', floors: '' })
-    setShowRequest(false)
+    setSubmitting(true)
+    try {
+      if (live) {
+        // Persist to the DB: resolve the material (created if new), then the request
+        const mat = await resolveMaterial(db.orgId, reqForm.material)
+        await submitMaterialRequest({
+          site_id: db.siteId,
+          material_id: mat.id,
+          quantity: parseFloat(reqForm.qty) || 0,
+          needed_by: reqForm.needed || null,
+          priority: reqForm.priority,
+          notes: reqForm.floors || null,
+        })
+        toast(`Request submitted: ${reqForm.material}`)
+        refreshRequests()
+      } else {
+        setRequests(r => [{ id: Date.now(), material: reqForm.material, qty: parseFloat(reqForm.qty) || 0, needed: reqForm.needed, priority: reqForm.priority, status: 'pending', poNumber: null, requestedBy: 'You', approvedBy: null, floors: reqForm.floors || '—' }, ...r])
+      }
+      setReqForm({ material: '', qty: '', needed: '', priority: 'normal', floors: '' })
+      setShowRequest(false)
+    } catch (e) {
+      toast(e.message || 'Could not submit material request', 'error')
+    }
+    setSubmitting(false)
   }
 
   const handleApprove = async (reqId) => {
-    await approveMaterialRequest(reqId, 'current-user')
-    const poNum = `PO-2025-${String(Math.floor(Math.random() * 9000) + 1000)}`
-    setRequests(r => r.map(x => x.id === reqId ? { ...x, status: 'approved', poNumber: poNum, approvedBy: 'Suresh' } : x))
+    try {
+      if (live) {
+        // approved_by is a FK to team_members — use the signed-in user's member id
+        await approveMaterialRequest(reqId, db.memberId || null)
+        toast('Request approved')
+        refreshRequests()
+        return
+      }
+      const poNum = `PO-2025-${String(Math.floor(Math.random() * 9000) + 1000)}`
+      setRequests(r => r.map(x => x.id === reqId ? { ...x, status: 'approved', poNumber: poNum, approvedBy: 'Suresh' } : x))
+    } catch (e) {
+      toast(e.message || 'Could not approve request', 'error')
+    }
   }
 
   return (
@@ -755,7 +830,19 @@ function MaterialsScreen({ onBack }) {
       <div className="px-5 pt-5 space-y-3">
         {tab === 'requests' ? (
           <>
-            {requests.map(req => (
+            {loading && (
+              <div className="text-center py-10">
+                <div className="w-8 h-8 mx-auto border-2 border-[#111827] border-t-transparent rounded-full animate-spin mb-3"></div>
+                <p className="text-xs text-muted">Loading material requests…</p>
+              </div>
+            )}
+            {!loading && requests.length === 0 && (
+              <div className="text-center py-10">
+                <span className="text-4xl block mb-2">🧱</span>
+                <p className="text-sm text-muted">No material requests yet.<br />Raise the first one with + Request.</p>
+              </div>
+            )}
+            {!loading && requests.map(req => (
               <div key={req.id} className="bg-white rounded-2xl p-4 shadow-sm">
                 <div className="flex items-start justify-between mb-2">
                   <div className="flex-1">
@@ -953,7 +1040,7 @@ function MaterialsScreen({ onBack }) {
               <option value="urgent">Urgent — needed today</option>
             </select>
             <div className="flex gap-2">
-              <button onClick={handleSubmit} className="flex-1 py-3.5 rounded-2xl text-white text-sm font-medium" style={{ backgroundColor: TERRACOTTA }}>Submit request</button>
+              <button onClick={handleSubmit} disabled={submitting} className="flex-1 py-3.5 rounded-2xl text-white text-sm font-medium disabled:opacity-50" style={{ backgroundColor: TERRACOTTA }}>{submitting ? 'Submitting…' : 'Submit request'}</button>
               <button onClick={() => setShowRequest(false)} className="flex-1 py-3.5 rounded-2xl border border-gray-200 bg-white text-sm text-ink">Cancel</button>
             </div>
           </div>
@@ -2124,6 +2211,50 @@ function WhatsAppThreadScreen({ onBack }) {
   )
 }
 
+// ═══════════════════════════════════════════════════════════════
+//  FIELD SIMULATOR — "what the field is typing on WhatsApp right now"
+//  Everything typed here goes through the same shared pipeline as
+//  the real webhook (parser → whatsapp_messages → realtime → LivePulse)
+// ═══════════════════════════════════════════════════════════════
+function FieldSimScreen({ onBack }) {
+  const [role, setRole] = useState('supervisor')
+
+  return (
+    <div className="min-h-screen bg-cream">
+      <div className="sticky top-0 z-10 bg-cream/95 backdrop-blur-sm px-4 pt-4 pb-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <button onClick={onBack} className="p-2 rounded-lg bg-white border border-gray-100 shadow-sm active:scale-95 transition-transform">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-ink"><polyline points="15 18 9 12 15 6" /></svg>
+            </button>
+            <div>
+              <h1 className="font-bold text-ink text-sm leading-tight">Field Simulator</h1>
+              <p className="text-[10px] text-muted">Messages go live to the dashboard ticker</p>
+            </div>
+          </div>
+          <div className="flex gap-1">
+            {['supervisor', 'storekeeper', 'worker'].map(r => (
+              <button
+                key={r}
+                onClick={() => setRole(r)}
+                className={`px-2.5 py-1 rounded-full text-[10px] font-medium capitalize transition-colors ${
+                  role === r ? 'text-white' : 'bg-white text-muted border border-gray-200'
+                }`}
+                style={role === r ? { backgroundColor: TERRACOTTA } : undefined}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="px-4 mt-3">
+        <WhatsAppBot senderRole={role} />
+      </div>
+    </div>
+  )
+}
+
 // ═══════════════════════════════════════════════════════════
 //  LANDING PAGE
 // ═══════════════════════════════════════════════════════════
@@ -2332,11 +2463,11 @@ function ProfileScreen({ onBack, authUser, onSignOut, onManageAuth }) {
 //  MAIN APP
 // ═══════════════════════════════════════════════════════════
 const ROLE_SCREENS = {
-  super_admin: ['dashboard', 'sites', 'attendance', 'materials', 'delivery', 'stock', 'reports', 'bills', 'workers', 'subcontract', 'team', 'notifications', 'admin', 'whatsapp', 'whatsapp_thread', 'escalation', 'material_catalog', 'photo_gallery', 'site_import', 'vendor_management', 'safety_logbook', 'quality_checklist', 'measurement_book', 'ra_bills', 'financials', 'statutory', 'pour_cards', 'boq', 'work_orders', 'site_diary', 'worker_register', 'material_transfer', 'client_invoices', 'payment_tracker', 'budget_alerts'],
-  owner: ['dashboard', 'sites', 'attendance', 'materials', 'delivery', 'stock', 'reports', 'bills', 'workers', 'subcontract', 'team', 'notifications', 'whatsapp', 'whatsapp_thread', 'escalation', 'material_catalog', 'photo_gallery', 'site_import', 'vendor_management', 'safety_logbook', 'quality_checklist', 'measurement_book', 'ra_bills', 'financials', 'statutory', 'pour_cards', 'boq', 'work_orders', 'site_diary', 'worker_register', 'material_transfer', 'client_invoices', 'payment_tracker', 'budget_alerts', 'profile', 'quickAdd', 'architect_import', 'material_calc', 'weekly_report', 'cost_tracker', 'trade_dashboard', 'data_audit', 'geo_photo', 'progress_tracker', 'voice_input', 'bill_scanner', 'ai_checkin', 'linked_gantt', 'drawing_manager', 'subscription_plans', 'nri_tracker'],
-  supervisor: ['dashboard', 'sites', 'attendance', 'delivery', 'reports', 'whatsapp_thread'],
-  storekeeper: ['dashboard', 'sites', 'delivery', 'stock', 'reports', 'whatsapp_thread'],
-  contractor: ['dashboard', 'materials', 'bills', 'whatsapp_thread'],
+  super_admin: ['dashboard', 'sites', 'attendance', 'materials', 'delivery', 'stock', 'reports', 'bills', 'workers', 'subcontract', 'team', 'notifications', 'admin', 'whatsapp', 'whatsapp_thread', 'escalation', 'material_catalog', 'photo_gallery', 'site_import', 'vendor_management', 'safety_logbook', 'quality_checklist', 'measurement_book', 'ra_bills', 'financials', 'statutory', 'pour_cards', 'boq', 'work_orders', 'site_diary', 'worker_register', 'material_transfer', 'client_invoices', 'payment_tracker', 'budget_alerts', 'field_sim'],
+  owner: ['dashboard', 'sites', 'attendance', 'materials', 'delivery', 'stock', 'reports', 'bills', 'workers', 'subcontract', 'team', 'notifications', 'whatsapp', 'whatsapp_thread', 'escalation', 'material_catalog', 'photo_gallery', 'site_import', 'vendor_management', 'safety_logbook', 'quality_checklist', 'measurement_book', 'ra_bills', 'financials', 'statutory', 'pour_cards', 'boq', 'work_orders', 'site_diary', 'worker_register', 'material_transfer', 'client_invoices', 'payment_tracker', 'budget_alerts', 'profile', 'quickAdd', 'architect_import', 'material_calc', 'weekly_report', 'cost_tracker', 'trade_dashboard', 'data_audit', 'geo_photo', 'progress_tracker', 'voice_input', 'bill_scanner', 'ai_checkin', 'linked_gantt', 'drawing_manager', 'subscription_plans', 'nri_tracker', 'field_sim'],
+  supervisor: ['dashboard', 'sites', 'attendance', 'delivery', 'reports', 'whatsapp_thread', 'field_sim'],
+  storekeeper: ['dashboard', 'sites', 'delivery', 'stock', 'reports', 'whatsapp_thread', 'field_sim'],
+  contractor: ['dashboard', 'materials', 'bills', 'whatsapp_thread', 'field_sim'],
 }
 
 function App() {
@@ -2369,7 +2500,9 @@ function App() {
   // by name so screens can query real data.
   const loadDb = async (activeLocalSiteId) => {
     try {
-      const org = await getCurrentOrg()
+      // ensureOrg() creates the user's org (Free plan, owner membership) on
+      // first run, so a freshly signed-in user has real data to query.
+      const org = await ensureOrg()
       if (!org) {
         setDb({ orgId: null, siteId: null, siteName: null, dbAuthed: false })
         return
@@ -2377,10 +2510,15 @@ function App() {
       const sites = await getSites()
       const active = loadSites().find(s => s.id === activeLocalSiteId)
       const target = sites.find(s => s.name === active?.name) || sites[0]
+      // Org details: name + team WhatsApp line for the desk console side panel
+      const orgDetails = await getOrgDetails(org.org_id)
       setDb({
         orgId: org.org_id,
         siteId: target?.id || null,
         siteName: target?.name || null,
+        orgName: orgDetails?.name || null,
+        orgPhone: orgDetails?.phone || null,
+        memberId: org.memberId || null, // user's team_members row — FK for approvals
         dbAuthed: true,
       })
     } catch {
@@ -2496,14 +2634,15 @@ function App() {
     }
   }
 
-  return (
+  // Phase B (BRAVO): on desktop, owner surfaces get the side-nav console,
+  // field surfaces stay in a phone-width column with a WhatsApp card.
+  const screens = (
     <>
-      {/* Offline banner — shows on every screen when offline */}
-      <OfflineBanner pendingCount={0} />
-
       {/* Dashboard: SiteCommandCenter for owner, RoleDashboard for other roles */}
-      {screen === 'dashboard' && userRole === 'owner' && <SiteCommandCenter onNavigate={navigate} />}
+      {screen === 'dashboard' && userRole === 'owner' && <SiteCommandCenter onNavigate={navigate} db={db} />}
       {screen === 'dashboard' && userRole !== 'owner' && <RoleDashboard role={userRole} userName={''} siteName={'Site'} onNavigate={navigate} />}
+      {/* Field Simulator — type field messages, they flow through the live pipeline */}
+      {allowedScreens.includes('field_sim') && screen === 'field_sim' && <FieldSimScreen onBack={backTo} />}
       {allowedScreens.includes('sites') && screen === 'sites' && (
         <SitesScreen
           onBack={backTo}
@@ -2517,7 +2656,7 @@ function App() {
         />
       )}
       {allowedScreens.includes('attendance') && screen === 'attendance' && <AttendanceScreen onBack={backTo} />}
-      {allowedScreens.includes('materials') && screen === 'materials' && <MaterialsScreen onBack={backTo} />}
+      {allowedScreens.includes('materials') && screen === 'materials' && <MaterialsScreen onBack={backTo} db={db} />}
       {allowedScreens.includes('delivery') && screen === 'delivery' && <DeliveryScreen onBack={backTo} />}
       {allowedScreens.includes('stock') && screen === 'stock' && <StockScreen onBack={backTo} db={db} />}
       {allowedScreens.includes('reports') && screen === 'reports' && <ReportsScreen onBack={backTo} navigate={navigate} />}
@@ -2582,6 +2721,25 @@ function App() {
       {screen === 'drawing_manager' && <DrawingManager onBack={backTo} />}
       {screen === 'subscription_plans' && <SubscriptionPlans onBack={backTo} />}
       {screen === 'nri_tracker' && <NRITracker onBack={backTo} />}
+    </>
+  )
+
+  return (
+    <>
+      {/* Offline banner — shows on every screen when offline */}
+      <OfflineBanner pendingCount={0} />
+
+      {isFieldScreen(screen) || (screen === 'dashboard' && userRole !== 'owner') ? (
+        <FieldColumn screen={screen} navigate={navigate} waPhone={db?.orgPhone}>
+          {screens}
+        </FieldColumn>
+      ) : isConsoleScreen(screen, userRole) ? (
+        <DeskConsole screen={screen} navigate={navigate} orgName={db?.orgName} waPhone={db?.orgPhone} allowed={allowedScreens}>
+          {screens}
+        </DeskConsole>
+      ) : (
+        screens
+      )}
     </>
   )
 }

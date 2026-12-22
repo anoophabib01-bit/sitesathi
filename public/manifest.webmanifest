@@ -1,0 +1,15 @@
+{
+  "name": "SiteSathi — Construction site, on WhatsApp",
+  "short_name": "SiteSathi",
+  "description": "Attendance, materials, bills and live site status — no download, no training, no Excel.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF6F1",
+  "theme_color": "#C85A3E",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

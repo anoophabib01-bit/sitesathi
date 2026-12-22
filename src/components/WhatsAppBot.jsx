@@ -4,6 +4,16 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { useState, useRef, useEffect, useCallback } from 'react'
+import {
+  parseBotCommand,
+  resolveMaterialName,
+  extractQty,
+  extractVehicle,
+  extractFloor,
+} from '../../supabase/functions/whatsapp-webhook/parser.js'
+import { simulateInbound } from '../lib/livePipeline'
+import { getCurrentOrg } from '../lib/supabase'
+import { toast } from '../lib/toast'
 
 const WHATSAPP_GREEN = '#25D366'
 const TERRACOTTA = '#C85A3E'
@@ -54,173 +64,6 @@ const MOCK_WORKER_LEDGER = {
   'Suresh':    { total: 25000, paid: 22000, pending: 3000 },
   'Babu':      { total: 12000, paid: 8000,  pending: 4000 },
   'Ramesh':    { total: 14000, paid: 10500, pending: 3500 },
-}
-
-// ═══════════════════════════════════════════════════════════════════
-//  COMMAND PARSER  (shared with webhookHandler)
-// ═══════════════════════════════════════════════════════════════════
-
-function resolveMaterialName(input) {
-  const aliases = {
-    cement: ['cement', 'siment', 'opc', 'ppc', '53 grade', 'सीमेंट'],
-    steel: ['steel', 'iron', 'स्टील', 'rod', 'rebar', 'tmt', 'bar', 'लोहा'],
-    sand: ['sand', 'सैंड', 'रेत', 'msand', 'm-sand', 'manufactured sand', 'river sand'],
-    aggregate: ['aggregate', 'ऐग्रीगेट', 'ग्रैवल', 'stone', '20mm', '40mm', 'bajri'],
-    bricks: ['bricks', 'ईंट', 'brick', 'block'],
-    tiles: ['tiles', 'टाइल', 'ceramic', 'vitrified', 'marble'],
-    paint: ['paint', 'पेंट', 'primer', 'putty'],
-    water: ['water', 'पानी', 'tanker'],
-    electrical: ['electrical', 'wire', 'pipe', 'fitting', 'बिजली', 'cable'],
-    plumbing: ['plumbing', 'tap', 'नल'],
-    timber: ['timber', 'wood', 'लकड़ी', 'ply', 'plywood'],
-    hardware: ['hardware', 'हार्डवेयर', 'nut', 'bolt', 'screw'],
-  }
-  const lower = input.toLowerCase()
-  for (const [name, keywords] of Object.entries(aliases)) {
-    if (keywords.some(k => lower.includes(k))) return name
-  }
-  return input
-}
-
-function extractQty(text) {
-  const bagMatch = text.match(/(\d+)\s*bags?/i)
-  if (bagMatch) return { qty: parseInt(bagMatch[1]), unit: 'bags' }
-  const tonneMatch = text.match(/(\d+)\s*tonne?s?/i)
-  if (tonneMatch) return { qty: parseInt(tonneMatch[1]), unit: 'tonnes' }
-  const kgMatch = text.match(/(\d+)\s*kg/i)
-  if (kgMatch) return { qty: parseInt(kgMatch[1]), unit: 'kg' }
-  const numMatch = text.match(/(\d+)/)
-  if (numMatch) return { qty: parseInt(numMatch[1]), unit: 'units' }
-  return null
-}
-
-function extractVehicle(text) {
-  const match = text.match(/[A-Z]{2}[\s\-]?\d{1,2}[\s\-]?[A-Z]{1,2}[\s\-]?\d{1,4}/)
-  return match ? match[0] : null
-}
-
-function extractFloor(text) {
-  const floorMatch = text.match(/(\d)(?:st|nd|rd|th)?\s*(?:floor|फ्लोर|मंजिल)/i)
-  if (floorMatch) return `${floorMatch[1]}${['st','nd','rd','th'][Math.min(parseInt(floorMatch[1]) - 1, 3)] || 'th'} Floor`
-  const numFloor = text.match(/(\d)\s*(?:floor|फ्लोर)/i)
-  if (numFloor) return `${numFloor[1]}th Floor`
-  return null
-}
-
-function parseBotCommand(text) {
-  const lower = text.toLowerCase().trim()
-
-  // Help
-  if (/^(help|\?|मदद|सहायता|कैसे)$/i.test(lower)) {
-    return { action: 'help', params: {} }
-  }
-
-  // Attendance
-  if (/^(attendance|upasthiti|hajiri|उपस्थिति|हाज़िरी)$/.test(lower)) {
-    return { action: 'attendance_summary', params: {} }
-  }
-  if (/^(\d+\s+(mason|helper|carpenter|plumber|electrician|painter|laborer|labour|worker|बाबू|मजदूर|बैंडर|steel_fixer|helper_mason|female_helper|watchman|driver)\s*){2,}/i.test(lower) || /absent|नहीं आया|नहीं/.test(lower)) {
-    const records = []
-    const tokens = lower.split(/\s+/)
-    let i = 0
-    while (i < tokens.length) {
-      const num = parseInt(tokens[i])
-      if (!isNaN(num) && i + 1 < tokens.length) {
-        records.push({ role: tokens[i + 1].replace(/s$/, ''), count: num })
-        i += 2
-      } else {
-        i++
-      }
-    }
-    if (records.length > 0) return { action: 'attendance_log', params: { records } }
-    const absentMatch = lower.match(/([a-z]+)\s+(absent|नहीं|नहीं आया)/i)
-    if (absentMatch) return { action: 'attendance_absent', params: { name: absentMatch[1] } }
-  }
-  if (/(\d+)\s+(workers?|कामगार|मजदूर|बाबू)\s+(present|हाज़िर|हाज़िरी|आए|आ गए)/i.test(lower)) {
-    const m = lower.match(/(\d+)\s+(workers?|कामगार|मजदूर|बाबू)\s+(present|हाज़िर|हाज़िरी|आए|आ गए)/i)
-    return { action: 'attendance_total', params: { count: parseInt(m[1]) } }
-  }
-  if (/present|हाज़िर/.test(lower) && /^(\d+\s+\w+){2,}/.test(lower)) {
-    const records = []
-    const tokens = lower.split(/\s+/)
-    let i = 0
-    while (i < tokens.length) {
-      const num = parseInt(tokens[i])
-      if (!isNaN(num) && i + 1 < tokens.length) {
-        records.push({ role: tokens[i + 1].replace(/s$/, ''), count: num })
-        i += 2
-      } else { i++ }
-    }
-    if (records.length > 0) return { action: 'attendance_log', params: { records } }
-  }
-
-  // Delivery
-  if (/^(delivery|deliveries|डिलीवरी|चैलान)$/.test(lower)) {
-    return { action: 'delivery_summary', params: {} }
-  }
-  if (/delivered|arrived|आ गया|पहुंचा|चैलान|bags?/.test(lower) && /\d+/.test(lower)) {
-    const qty = extractQty(text)
-    const material = resolveMaterialName(text)
-    const vehicle = extractVehicle(text)
-    return { action: 'delivery_log', params: { material, quantity: qty?.qty || 0, unit: qty?.unit || 'bags', vehicle } }
-  }
-  if (/torn|दाग|damage|खराब|short/.test(lower)) {
-    const qty = extractQty(text)
-    return { action: 'shortage_log', params: { quantity: qty?.qty || 0 } }
-  }
-
-  // Material request
-  if (/^(need|urgent|चाहिए|ज़रूर|बॉयस|मैटेरियल|जल्द|तुरंत)/i.test(lower) || /^(cement|steel|sand|aggregate|brick|tile|paint|need)/i.test(lower) && /urgent|\d/.test(lower)) {
-    const qty = extractQty(text)
-    const material = resolveMaterialName(text)
-    const floor = extractFloor(text)
-    const isUrgent = /urgent|ज़रूर|जल्द|तुरंत|अभी/.test(lower)
-    return { action: 'material_request', params: { material, quantity: qty?.qty || 0, unit: qty?.unit || 'units', floor, priority: isUrgent ? 'urgent' : 'normal' } }
-  }
-  if (/^(need|चाहिए|ज़रूरत)/i.test(lower)) {
-    const qty = extractQty(text)
-    const material = resolveMaterialName(text)
-    const floor = extractFloor(text)
-    return { action: 'material_request', params: { material, quantity: qty?.qty || 0, unit: qty?.unit || 'units', floor, priority: 'normal' } }
-  }
-
-  // Status
-  if (/^(status|summary|आज का|क्या हुआ|हाल|कितना|कितने|today)$/.test(lower)) {
-    return { action: 'status', params: { brief: lower === 'summary' || lower === 'सारांश' } }
-  }
-
-  // Bill
-  if (/^(bill|बिल|भुगतान|पेमेंट)/i.test(lower)) {
-    const billIdMatch = lower.match(/bill\s*#?\s*(\d+)/i)
-    if (billIdMatch) return { action: 'bill_detail', params: { billId: billIdMatch[1] } }
-    return { action: 'bill_summary', params: {} }
-  }
-
-  // Worker balance
-  if (/^(balance|बैलेंस|पैसा|कितना|पेंडिंग|देना|भुगतान|मेरा\s+बैलेंस)$/i.test(lower)) {
-    return { action: 'worker_balance', params: {} }
-  }
-
-  // Worker attendance
-  if (/my\s+attendance|मेरी\s+हाज़िरी|मेरी\s+उपस्थिति|my\s+hajiri/i.test(lower)) {
-    return { action: 'worker_attendance', params: {} }
-  }
-
-  // Advance
-  if (/^(advance|एडवांस|पहले|क़िस्त|किस्त)/i.test(lower)) {
-    const qty = extractQty(text)
-    return { action: 'advance_request', params: { amount: qty?.qty || 0 } }
-  }
-
-  // Approve / Reject
-  if (/^(approve|approved|yes|हां|हाँ|ok|ठीक|सही|confirm)$/i.test(lower)) {
-    return { action: 'approve', params: {} }
-  }
-  if (/^(reject|rejected|no|नहीं|रद्द|cancel)/i.test(lower)) {
-    return { action: 'reject', params: {} }
-  }
-
-  return { action: 'unknown', params: { text } }
 }
 
 // ── Execute command ──────────────────────────────────────────────
@@ -491,6 +334,24 @@ const MOCK_CONVERSATION = [
 //  COMPONENT
 // ═══════════════════════════════════════════════════════════════════
 
+// Role label shown on the Live Pulse ticker for simulated messages
+const ROLE_SENDER_LABEL = {
+  supervisor: 'Ravi (Supervisor)',
+  storekeeper: 'Manjunath (Storekeeper)',
+  contractor: 'Contractor',
+  worker: 'Rajesh (Worker)',
+}
+
+// Resolve the live org context for the shared pipeline (resilient:
+// falls back to 'demo' when signed out so the offline demo still works)
+async function resolveSimContext() {
+  try {
+    const org = await getCurrentOrg()
+    if (org?.org_id) return { orgId: org.org_id, phone: `91000000000${Math.floor(Math.random() * 9)}` }
+  } catch { /* not signed in or offline */ }
+  return { orgId: 'demo', phone: '910000000000' }
+}
+
 export default function WhatsAppBot({ senderRole = 'supervisor' }) {
   const [messages, setMessages] = useState(MOCK_CONVERSATION)
   const [input, setInput] = useState('')
@@ -501,6 +362,7 @@ export default function WhatsAppBot({ senderRole = 'supervisor' }) {
   const inputRef = useRef(null)
   const typingTimeoutRef = useRef(null)
   const suggestionsRef = useRef(null)
+  const simContextRef = useRef(null) // cached { orgId, phone }
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -552,7 +414,7 @@ export default function WhatsAppBot({ senderRole = 'supervisor' }) {
     setIsTyping(true)
 
     // Simulate processing delay (realistic feel)
-    typingTimeoutRef.current = setTimeout(() => {
+    typingTimeoutRef.current = setTimeout(async () => {
       setIsTyping(false)
 
       const parsed = parseBotCommand(text)
@@ -562,6 +424,16 @@ export default function WhatsAppBot({ senderRole = 'supervisor' }) {
       if (Object.keys(result.stateUpdate).length > 0) {
         setState(prev => ({ ...prev, ...result.stateUpdate }))
       }
+
+      // ── PUSH THROUGH THE LIVE PIPELINE (same path as the real webhook) ──
+      // Logs the message to whatsapp_messages + echoes to the owner's
+      // LivePulse strip via realtime / BroadcastChannel.
+      const senderLabel = ROLE_SENDER_LABEL[senderRole] || senderRole
+      try {
+        if (!simContextRef.current) simContextRef.current = await resolveSimContext()
+        const { orgId, phone } = simContextRef.current
+        await simulateInbound({ orgId, phone, senderName: senderLabel, text: text.trim() })
+      } catch { /* pipeline is best-effort — the chat itself always works */ }
 
       const botMsg = {
         id: Date.now() + 1,
