@@ -48,13 +48,47 @@ function today(): string {
   return new Date().toISOString().split('T')[0]
 }
 
+// Meta sends digits-only ("919876543210"); the owner may have registered
+// "+91 98765…". Normalize to digits and compare, trying the bare 10-digit
+// form too, so either stored style matches.
+function normalizePhones(raw: string): string[] {
+  const digits = String(raw || '').replace(/\D/g, '')
+  const forms = new Set<string>()
+  if (digits) forms.add(digits)
+  if (digits.length === 12 && digits.startsWith('91')) forms.add(digits.slice(2))
+  return [...forms]
+}
+
 async function lookupMember(phone: string) {
-  const { data } = await db
-    .from('team_members')
-    .select('id, org_id, name, role, site_id')
-    .eq('phone', phone)
-    .maybeSingle()
-  return data
+  const forms = normalizePhones(phone)
+  for (const form of forms) {
+    const { data } = await db
+      .from('team_members')
+      .select('id, org_id, name, role, site_id, phone')
+      .eq('phone', form)
+      .maybeSingle()
+    if (data) {
+      // canonicalize: return the row's own stored phone so outbound sends
+      // use the format the owner registered (still digits → Meta accepts both)
+      return { ...data, phone: form }
+    }
+  }
+  // Fall back: member phone stored with formatting ("+91 98…") — fetch and compare locally
+  const { data: orgMembers } = await db.from('team_members').select('id, org_id, name, role, site_id, phone')
+  if (orgMembers) {
+    for (const m of orgMembers) {
+      if (normalizePhones(m.phone || '').some(f => forms.includes(f))) return { ...m, phone: forms[0] }
+    }
+  }
+  return null
+}
+
+// material_requests.deliveries require a site; members bootstrapped by
+// ensureOrg() have no site_id yet → fall back to the org's first site
+async function resolveSiteId(member: { org_id: string; site_id?: string | null }): Promise<string | null> {
+  if (member.site_id) return member.site_id
+  const { data } = await db.from('sites').select('id').eq('org_id', member.org_id).limit(1)
+  return data?.[0]?.id ?? null
 }
 
 async function verifyMetaSignature(rawBody: string, signature: string | null): Promise<boolean> {
@@ -130,6 +164,7 @@ async function executeCommand(
       const records = (params.records as { role: string; count: number }[]) || []
       const member = await lookupMember(sender.phone)
       if (!member) return '❌ Your number is not registered on the team. Ask the owner to add you.'
+      const siteId = await resolveSiteId(member)
       const { data: types } = await db
         .from('worker_types')
         .select('id, name')
@@ -140,7 +175,7 @@ async function executeCommand(
       const rows = records
         .map((r) => ({
           org_id: member.org_id,
-          site_id: member.site_id || null,
+          site_id: siteId,
           worker_type_id: typeMap[r.role.toLowerCase()] || null,
           date: today(),
           count: r.count,
@@ -157,6 +192,8 @@ async function executeCommand(
     case 'delivery_log': {
       const member = await lookupMember(sender.phone)
       if (!member) return '❌ Not registered. Ask the owner to add your number.'
+      const siteId = await resolveSiteId(member)
+      if (!siteId) return '❌ Add a site to your org first (app → Sites → + Add site), then log the delivery.'
 
       // Resolve material by fuzzy name
       const materialName: string = String(params.material || '')
@@ -172,7 +209,7 @@ async function executeCommand(
         .from('deliveries')
         .insert({
           org_id: member.org_id,
-          site_id: member.site_id || null,
+          site_id: siteId,
           material_id: materialId,
           challan_bags: qty,
           received_good: qty,
@@ -222,6 +259,8 @@ async function executeCommand(
     case 'material_request': {
       const member = await lookupMember(sender.phone)
       if (!member) return '❌ Not registered. Ask the owner to add your number.'
+      const siteId = await resolveSiteId(member)
+      if (!siteId) return '❌ Add a site to your org first (app → Sites → + Add site), then raise the request.'
       const materialName = String(params.material || '')
       const { data: materials } = await db
         .from('materials')
@@ -233,7 +272,7 @@ async function executeCommand(
         .from('material_requests')
         .insert({
           org_id: member.org_id,
-          site_id: member.site_id || null,
+          site_id: siteId,
           material_id: materials?.[0]?.id,
           quantity: Number(params.quantity || 0),
           notes: String(params.floor || null),
@@ -423,6 +462,32 @@ Deno.serve(async (req) => {
       if (!msg) return json({ status: 'ignored' })
       const reply = await processInbound(String(msg.from), (msg.text?.body || '').trim(), msg.id || null)
       return json({ status: 'ok', reply })
+    }
+
+    // ── Outbound from the owner app: { phone, message } ──
+    // Approval confirmations + reminders travel through this function so
+    // the Meta secrets stay server-side. Mock-logs until the WA_* secrets
+    // are set; sends a real WhatsApp message once they are.
+    const message = String(payload.message || '').trim()
+    if (message) {
+      const phone = String(payload.phone || '')
+      if (!phone) return json({ error: 'Outbound needs "phone" and "message"' }, 400)
+      const result = await sendMetaReply(phone, null, message)
+      let status = result?.mock ? 'mock' : 'sent'
+      if (!result?.mock && result?.error) status = 'failed'
+      const member = await lookupMember(phone)
+      if (member) {
+        await db.from('whatsapp_messages').insert({
+          org_id: member.org_id,
+          direction: 'outbound',
+          phone,
+          message_type: 'text',
+          content: message,
+          parsed_action: 'owner_confirmation',
+          status,
+        })
+      }
+      return json({ status: 'ok', sent: status, to: phone })
     }
 
     // Dev-replay: { phone, text }

@@ -923,3 +923,18 @@ export async function sendApprovalWA(toPhone, requestType, details) {
   const msg = `🔔 *Approval Required*\n\nType: ${requestType}\n${details}\n\nReply YES to approve or NO to reject.`
   return sendWAMessage(toPhone, 'text', msg)
 }
+
+// Outbound from the owner app → field phone, through the edge function so
+// the Meta secrets never reach the browser. Returns { sent: 'sent'|'mock'|'failed' }.
+const waWebhookUrl = `${supabaseUrl}/functions/v1/whatsapp-webhook`
+
+export async function sendWAConfirmation(toPhone, message) {
+  const res = await fetch(waWebhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${supabaseAnonKey}` },
+    body: JSON.stringify({ phone: String(toPhone), message }),
+  })
+  const result = await res.json()
+  if (result.error) throw new Error(result.error)
+  return result
+}

@@ -3,10 +3,11 @@
 //  Owner's big-picture dashboard across all sites
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, useEffect } from 'react'
 import { useSiteStore, useBudget, useNotifications, useSiteContext, useAttendance, useDeliveries, useMaterials, useBOQ } from '../lib/siteStore'
 import { useLiveSite } from '../hooks/useLiveSite'
 import LivePulse from './LivePulse'
+import { getSites, getNotifications, markNotificationRead, getMaterialRequests, getAttendance, getDeliveries } from '../lib/supabase'
 
 const TERRACOTTA = '#C85A3E'
 const WHATSAPP_GREEN = '#25D366'
@@ -49,7 +50,97 @@ function timeAgo(ms) {
   return `${Math.floor(hrs / 24)}d ago`
 }
 
-function BudgetRing({ spent, total, size = 64 }) {
+// ═══════════════════════════════════════════════════════════
+//  PHASE E — live data layer
+//  When the owner is signed in, "Your Sites" + "What Needs Your
+//  Attention" come from the DB (sites, pending material requests,
+//  attendance, deliveries, notifications). Demo arrays are the
+//  signed-out fallback only.
+// ═══════════════════════════════════════════════════════════
+
+const NOTIF_ACTION_MAP = {
+  approval: { icon: '🧱', actionUrl: 'materials', label: 'Approve' },
+  shortage: { icon: '⚠️', actionUrl: 'delivery', label: 'Review' },
+  delivery: { icon: '🚚', actionUrl: 'delivery', label: 'View' },
+}
+
+function notifToAction(n, siteName) {
+  const m = NOTIF_ACTION_MAP[n.type] || { icon: '🔔', actionUrl: 'notifications', label: 'View' }
+  const urgent = n.type === 'shortage' || (n.type === 'approval' && n.data?.from_whatsapp)
+  return {
+    id: `n_${n.id}`,
+    urgency: urgent ? 'urgent' : 'info',
+    icon: m.icon,
+    title: n.title || 'Site update',
+    description: n.message || '',
+    site: siteName,
+    actionLabel: m.label,
+    actionUrl: m.actionUrl,
+    notifId: n.id,
+  }
+}
+
+function useLiveCommandData(db) {
+  const live = !!(db?.dbAuthed && db?.orgId)
+  const [cards, setCards] = useState(null) // null = still loading / not live
+  const [notifs, setNotifs] = useState([])
+
+  useEffect(() => {
+    if (!live) return
+    let cancelled = false
+    const today = new Date().toISOString().slice(0, 10)
+    const load = async () => {
+      try {
+        const [sites, notifications] = await Promise.all([getSites(), getNotifications()])
+        if (cancelled) return
+        const stats = {}
+        await Promise.all((sites || []).map(async (s) => {
+          try {
+            const [reqs, att, dels] = await Promise.all([
+              getMaterialRequests(s.id),
+              getAttendance(s.id, today, today),
+              getDeliveries(s.id),
+            ])
+            // attendance rows are per worker-type with a `count` of present workers
+            stats[s.id] = {
+              pending: (reqs || []).filter(r => r.status === 'pending').length,
+              workers: (att || []).reduce((sum, a) => sum + (Number(a.count) || 0), 0),
+              deliveriesToday: (dels || []).filter(d => String(d.created_at || '').slice(0, 10) === today).length,
+            }
+          } catch { stats[s.id] = {} }
+        }))
+        if (cancelled) return
+        setCards((sites || []).map((s) => ({
+          id: s.id,
+          name: s.name,
+          address: [s.address, s.city].filter(Boolean).join(', ') || '—',
+          progress: s.progress_percent || 0,
+          budgetTotal: s.budget_total || null, // live sites may not carry a budget yet
+          lastActivity: Date.parse(s.updated_at || s.created_at) || Date.now(),
+          workersToday: stats[s.id]?.workers || 0,
+          pendingActions: stats[s.id]?.pending || 0,
+          quickStats: { materials: stats[s.id]?.pending || 0, deliveries: stats[s.id]?.deliveriesToday || 0, bills: 0 },
+        })))
+        setNotifs(notifications || [])
+      } catch {
+        /* offline — keep whatever we have */
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [live, db?.orgId, db?.siteId])
+
+  return { live, cards, notifs }
+}
+
+function BudgetRing({ spent, total, size = 64, show = true }) {
+  if (!show || !(total > 0)) {
+    return (
+      <div className="relative flex items-center justify-center rounded-full bg-cream" style={{ width: size, height: size }}>
+        <span className="text-[10px] text-muted">No budget set</span>
+      </div>
+    )
+  }
   const radius = (size - 8) / 2
   const circumference = 2 * Math.PI * radius
   const percent = total > 0 ? Math.min(spent / total, 1) : 0
@@ -92,7 +183,7 @@ function ActionItemCard({ item, onTap, onDismiss }) {
         <button onClick={() => onTap(item.actionUrl)} className="px-3 py-1.5 rounded-lg text-[11px] font-medium text-white transition-opacity active:opacity-70" style={{ backgroundColor: TERRACOTTA }}>
           {item.actionLabel}
         </button>
-        <button onClick={() => onDismiss(item.id)} className="p-1.5 rounded-lg text-muted hover:text-ink transition-colors" aria-label="Dismiss">
+        <button onClick={() => onDismiss(item)} className="p-1.5 rounded-lg text-muted hover:text-ink transition-colors" aria-label="Dismiss">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
         </button>
       </div>
@@ -100,10 +191,10 @@ function ActionItemCard({ item, onTap, onDismiss }) {
   )
 }
 
-function SiteCard({ site, onTap, expanded, onToggle }) {
+function SiteCard({ site, onTap, expanded, onToggle, live }) {
   const budget = useMemo(() => {
     const pct = site.budgetTotal > 0 ? Math.min((site.budgetTotal * site.progress) / site.budgetTotal, 1) : 0
-    const spent = Math.round(site.budgetTotal * (site.progress / 100))
+    const spent = Math.round((site.budgetTotal || 0) * (site.progress / 100))
     return { pct, spent }
   }, [site.budgetTotal, site.progress])
 
@@ -128,7 +219,7 @@ function SiteCard({ site, onTap, expanded, onToggle }) {
             <h3 className="font-semibold text-ink text-sm leading-tight">{site.name}</h3>
             <p className="text-[11px] text-muted mt-0.5 truncate">{site.address}</p>
           </div>
-          <BudgetRing spent={budget.spent} total={site.budgetTotal} />
+          <BudgetRing spent={budget.spent} total={site.budgetTotal || 0} show={site.budgetTotal > 0} />
         </div>
 
         {/* Progress bar */}
@@ -181,8 +272,9 @@ function SiteCard({ site, onTap, expanded, onToggle }) {
         </button>
       </div>
 
-      {/* Expandable activity feed */}
-      {expanded && (
+      {/* Expandable activity feed — demo entries only; in live mode the
+          realtime feed lives in LivePulse above, so hide the sample rows */}
+      {expanded && !live && (
         <div className="px-4 pb-4 pt-0">
           <div className="border-t border-gray-100 pt-3 space-y-2">
             {[
@@ -266,11 +358,40 @@ function BudgetOverview() {
 export default function SiteCommandCenter({ onNavigate, db }) {
   const { state, dispatch } = useSiteStore()
   const { unreadCount, markRead, dismiss } = useNotifications()
-  const { notifications } = useNotifications()
 
   // ── Live site: realtime field events + local echo ──
   const liveOrgId = db?.orgId || 'demo'
   const { events, live } = useLiveSite(liveOrgId)
+
+  // ── Phase E: real sites + real attention items (demo arrays = signed-out fallback)
+  const { live: liveData, cards, notifs } = useLiveCommandData(db)
+
+  const liveSites = liveData ? cards : SITES // null while live data is loading
+
+  // Live "needs attention": real notifications + per-site pending requests.
+  // Demo rows are only shown when signed out.
+  const liveActionItems = useMemo(() => {
+    if (!liveData) return null
+    const items = []
+    notifs.slice(0, 10).forEach(n => items.push(notifToAction(n, db?.siteName || '')))
+    ;(liveSites || []).forEach(s => {
+      if ((s.pendingActions || 0) > 0) {
+        items.push({
+          id: `pending_${s.id}`,
+          urgency: 'urgent',
+          icon: '🧱',
+          title: `${s.pendingActions} material request${s.pendingActions > 1 ? 's' : ''} pending`,
+          description: `${s.name} — needs your approval`,
+          site: s.name,
+          actionLabel: 'Review',
+          actionUrl: 'materials',
+        })
+      }
+    })
+    return items
+  }, [liveData, notifs, liveSites, db?.siteName])
+
+  const actionItems = liveData ? liveActionItems : ACTION_ITEMS
 
   const [expandedSite, setExpandedSite] = useState(null)
   const [showAllActions, setShowAllActions] = useState(false)
@@ -283,15 +404,18 @@ export default function SiteCommandCenter({ onNavigate, db }) {
 
   // Filter action items
   const visibleActions = useMemo(() => {
-    return ACTION_ITEMS.filter(a => !dismissedActions.includes(a.id))
-  }, [dismissedActions])
+    return (actionItems || []).filter(a => !dismissedActions.includes(a.id))
+  }, [actionItems, dismissedActions])
 
   const criticalActions = useMemo(() => visibleActions.filter(a => a.urgency === 'overdue' || a.urgency === 'urgent'), [visibleActions])
   const infoActions = useMemo(() => visibleActions.filter(a => a.urgency === 'info' || a.urgency === 'fyi'), [visibleActions])
 
-  const handleDismissAction = (id) => {
+  const handleDismissAction = (item) => {
+    const id = item.id
     setDismissedActions(prev => [...prev, id])
     dismiss(`action_${id}`)
+    // Live rows: also clear the underlying DB notification
+    if (liveData && item.notifId) markNotificationRead(item.notifId).catch(() => {})
   }
 
   const getActivityLabel = (lastActive) => {
@@ -392,17 +516,34 @@ export default function SiteCommandCenter({ onNavigate, db }) {
         {/* ── Site Cards ────────────────────────────────── */}
         <section>
           <h2 className="text-sm font-bold text-ink mb-3">Your Sites</h2>
+          {liveData && cards === null ? (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 text-center">
+              <div className="w-6 h-6 mx-auto border-2 border-ink border-t-transparent rounded-full animate-spin mb-2"></div>
+              <p className="text-xs text-muted">Loading your sites…</p>
+            </div>
+          ) : liveData && liveSites.length === 0 ? (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 text-center">
+              <div className="text-3xl mb-2">🏗️</div>
+              <p className="text-sm font-medium text-ink">No sites yet</p>
+              <p className="text-xs text-muted mt-0.5">Add a site to start tracking live activity</p>
+              <button onClick={() => handleNavigate('sites')} className="mt-3 px-4 py-2 rounded-xl text-xs font-medium text-white" style={{ backgroundColor: TERRACOTTA }}>
+                + Add site
+              </button>
+            </div>
+          ) : (
           <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
-            {SITES.map(site => (
+            {liveSites.map(site => (
               <SiteCard
                 key={site.id}
                 site={site}
+                live={!!liveData}
                 expanded={expandedSite === site.id}
                 onToggle={() => setExpandedSite(expandedSite === site.id ? null : site.id)}
                 onTap={() => handleNavigate('siteDetail')}
               />
             ))}
           </div>
+          )}
         </section>
 
         {/* ── Budget Overview ───────────────────────────── */}

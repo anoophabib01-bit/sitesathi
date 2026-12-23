@@ -58,7 +58,7 @@ import {
   createSubcontractorBill, getSubcontractorBills,
   inviteMember,
   sendAttendanceWA, sendDeliveryWA, sendDailyReportWA,
-  sendLabourBillWA, sendPaymentReceiptWA, sendApprovalWA,
+  sendLabourBillWA, sendPaymentReceiptWA, sendApprovalWA, sendWAConfirmation,
   getSites, getStock, getWorkerLedger, updateWorkerLedger,
   getTeamMembers, getNotifications, markNotificationRead,
   getOrgDetails,
@@ -738,6 +738,7 @@ function MaterialsScreen({ onBack, db = {} }) {
     site: db.siteName || '',
     poNumber: null,
     requestedBy: r.requested_by?.name || r.requested_by?.phone || 'You',
+    requestedPhone: r.requested_by?.phone || null,
     approvedBy: r.approved_by?.name || null,
     floors: r.notes || '—',
   })
@@ -799,6 +800,14 @@ function MaterialsScreen({ onBack, db = {} }) {
         // approved_by is a FK to team_members — use the signed-in user's member id
         await approveMaterialRequest(reqId, db.memberId || null)
         toast('Request approved')
+        // Phase D: the confirmation goes straight back to the field number on
+        // WhatsApp (through the edge function — Meta secrets stay server-side).
+        const req = requests.find(r => r.id === reqId)
+        if (req?.requestedPhone) {
+          sendWAConfirmation(req.requestedPhone,
+            `✅ *Approved* — ${req.material}, ${req.qty} ${req.floors === '—' ? '' : req.floors + ' · '}PO on the way. Site team notified.`)
+            .catch(() => { /* the edge fn logs it; don't block the approval */ })
+        }
         refreshRequests()
         return
       }
